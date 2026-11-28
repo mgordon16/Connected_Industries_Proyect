@@ -1,0 +1,1909 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Student concept: clickable caseworker screens for the IMV benefit, with invented demo data. Not an official service.">
+<style>[hidden]{display:none!important}img{max-width:100%}</style>
+<title>IMV Caseworker Prototype</title>
+<style>
+/* Layout: C2 shell (topbar, screen list, notes) around one desktop window that scales to fit.
+   Tokens: same palette as the citizen prototype (burgundy, gold, green) so both halves match. */
+:root{
+  --bg:#EFEAE8; --panel:#FFFFFF; --ink:#1F1F1F; --muted:#6B6B6B; --line:#E4DADB;
+  --brand:#7A1F2B; --brand-2:#B8475A; --gold:#E0A526; --green:#2E7D4F; --pink:#F7EDEE;
+  --shadow:0 30px 60px -20px rgba(60,20,25,.35);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --bg:#1A1617; --panel:#252022; --ink:#F2EEEE; --muted:#B4AAAC; --line:#3A3234; --pink:#3A2629; --brand-2:#E58FA0; --shadow:0 30px 60px -20px rgba(0,0,0,.7); color-scheme:dark; }
+}
+:root[data-theme="dark"]{ --bg:#1A1617; --panel:#252022; --ink:#F2EEEE; --muted:#B4AAAC; --line:#3A3234; --pink:#3A2629; --brand-2:#E58FA0; --shadow:0 30px 60px -20px rgba(0,0,0,.7); color-scheme:dark; }
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* ---------- shell ---------- */
+.topbar{flex:0 0 auto;min-height:56px;display:flex;align-items:center;gap:12px;padding:8px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.topbar .t{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.topbar .t b{font-size:15px;line-height:1.2;white-space:nowrap}
+.topbar .t b span{color:var(--brand-2)}
+.concept{font-size:10.5px;line-height:1.3;font-weight:400;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.topbar .sp{flex:1}
+.seg{display:flex;background:var(--bg);border-radius:10px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;padding:7px 11px;border-radius:8px;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tb-btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;white-space:nowrap}
+.tb-btn:hover{border-color:var(--brand-2)}
+.stage{display:grid;grid-template-columns:230px minmax(0,1fr) 260px;grid-template-rows:minmax(0,1fr);flex:1 1 0;min-height:0}
+.nav,.notes{overflow-y:auto;padding:18px}
+.nav{border-right:1px solid var(--line)}
+.notes{border-left:1px solid var(--line)}
+.nav h3,.notes h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:4px 0 10px}
+.case-card{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px;margin-bottom:16px}
+.case-card b{display:block;font-size:14px;margin-bottom:4px}
+.case-card p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45}
+.slist{list-style:none;margin:0;padding:0;counter-reset:s}
+.slist li{counter-increment:s}
+.slist button{width:100%;text-align:left;border:0;background:transparent;padding:7px 8px;border-radius:8px;font-size:13px;display:flex;gap:8px;align-items:baseline;color:var(--ink)}
+.slist button::before{content:counter(s);font-size:11px;color:var(--muted);min-width:16px;text-align:right}
+.slist button:hover{background:var(--panel)}
+.slist button[aria-current="true"]{background:var(--panel);color:var(--brand-2);font-weight:700;box-shadow:inset 3px 0 0 var(--brand-2)}
+.slist .grp{font-size:11px;color:var(--muted);margin:12px 0 4px 8px;text-transform:uppercase;letter-spacing:.06em;counter-increment:none}
+.nav .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.note-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.note-card .lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-2);margin-bottom:6px}
+.note-card p,.note-card li{font-size:13px;line-height:1.5;margin:0}
+.note-card ul{margin:0;padding-left:18px}
+.note-card li+li{margin-top:4px}
+.note-card.tip{border-style:dashed}
+
+/* ---------- desktop window ---------- */
+.win-wrap{overflow:hidden;padding:16px 12px;min-width:0;position:relative}
+.win-scale{transform-origin:top left}
+.win{width:100%;height:100%;border-radius:14px;background:#141112;padding:0;box-shadow:var(--shadow);overflow:hidden;overflow:clip;display:flex;flex-direction:column;position:relative}
+.wbar{flex:0 0 30px;display:flex;align-items:center;gap:7px;padding:0 14px;background:#141112;color:#B9AEB0;font-size:11.5px;font-weight:700;letter-spacing:.02em}
+.wbar i{width:10px;height:10px;border-radius:50%;background:#4A4244;display:block}
+.wbar .wt{flex:1;text-align:center;margin-right:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app{--a-bg:#FAF7F7;--a-card:#FFFFFF;--a-ink:#1F1F1F;--a-muted:#5F5A5B;--a-line:#E9DFE0;--a-brand:#7A1F2B;--a-brand-d:#5E1520;--a-pink:#F7EDEE;--a-gold:#E0A526;--a-gold-l:#FBF3DF;--a-gold-d:#8A6200;--a-green:#2E7D4F;--a-green-l:#E6F2EA;--a-amber:#9A5B00;--a-amber-l:#FFF4E0;--a-red:#A3202F;--a-red-l:#FBE9EA;
+  flex:1;min-height:0;display:flex;flex-direction:column;background:var(--a-bg);color:var(--a-ink);font-size:14px;line-height:1.4;position:relative;border-radius:0 0 14px 14px;overflow:hidden;overflow:clip}
+
+/* notes overlay */
+.ov{position:fixed;inset:0;background:rgba(15,8,10,.55);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
+.ov.show{display:flex}
+.ov .box{background:var(--panel);color:var(--ink);border-radius:18px;max-width:940px;width:100%;max-height:100%;overflow-y:auto;padding:26px 28px}
+.ov .box h2{margin:0 0 4px;font-size:22px}
+.ov .box h4{margin:24px 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-2)}
+.ov .box p,.ov .box li{font-size:14px;line-height:1.55}
+.ov .box ul,.ov .box ol{padding-left:20px;margin:0}
+.ov .box li+li{margin-top:5px}
+.ov .tbl{overflow-x:auto}
+.ov table{border-collapse:collapse;width:100%;font-size:13px}
+.ov th,.ov td{border-bottom:1px solid var(--line);padding:8px 8px;text-align:left;vertical-align:top}
+.ov th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ov .x{float:right}
+.ov .muted{color:var(--muted)}
+.ov .row-copy{display:flex;gap:10px;align-items:flex-start;border:1px dashed var(--line);border-radius:12px;padding:12px;font-size:13.5px}
+.ov .row-copy p{margin:0;flex:1}
+
+/* recording mode */
+body.rec .topbar,body.rec .nav,body.rec .notes{display:none}
+body.rec .stage{grid-template-columns:minmax(0,1fr)}
+body.rec .win-wrap{padding:0}
+body.rec .exitrec{display:block}
+.exitrec{display:none;position:fixed;top:12px;right:12px;z-index:50;opacity:.25}
+.exitrec:hover{opacity:1}
+
+@media (max-width:1300px){ .stage{grid-template-columns:230px minmax(0,1fr)} .notes{display:none} }
+/* Too narrow for one row: the case switcher drops under the title and fills the row. */
+@media (max-width:1200px){
+  .topbar{flex-wrap:wrap;row-gap:8px}
+  .seg{order:5;flex:1 1 100%}
+  .seg button{flex:1 1 auto}
+}
+@media (max-width:760px){
+  body{display:block;overflow:auto}
+  .topbar{padding:10px 16px;gap:8px}
+  .topbar .t b{font-size:14px}
+  .concept{white-space:normal}
+  .topbar .sp,#recBtn{display:none}
+  .seg{order:0;flex-wrap:wrap}
+  .stage{display:block}
+  .nav{display:none;border:0;border-bottom:1px solid var(--line);padding-left:16px;padding-right:16px}
+  body.navopen .nav{display:block}
+  .win-wrap{overflow-x:auto;padding:12px 16px 20px}
+  .win-scale{transform:none!important;width:1000px!important;height:760px!important;margin-left:0!important}
+  .notes{display:block;border-left:0;border-top:1px solid var(--line);padding-left:16px;padding-right:16px}
+}
+@media (min-width:761px){ .mobonly,.mobhint{display:none} }
+.mobhint{font-size:12.5px;color:var(--muted);padding:10px 16px 0}
+@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }
+
+/* ---------- caseworker app (always light, like C2's phone screens) ---------- */
+.app svg.i{width:18px;height:18px;flex:0 0 auto}
+.app button{font-family:inherit}
+.ahd{flex:0 0 56px;background:var(--a-brand);color:#fff;display:flex;align-items:center;gap:8px;padding:0 14px}
+.ahd .brand{display:flex;flex-direction:column;line-height:1.15;flex:0 0 auto}
+.ahd .brand small{font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:#F3C969;font-weight:700;white-space:nowrap}
+.ahd .brand b{font-size:15px;white-space:nowrap}
+.proto{font-size:9px;font-weight:700;letter-spacing:.05em;background:rgba(255,255,255,.16);border-radius:4px;padding:2px 5px;margin-left:4px;vertical-align:2px;color:#fff}
+.ahd .tabs{display:flex;gap:2px;margin-left:4px}
+.ahd .tabs button{border:0;background:transparent;color:#F4DADD;font-weight:700;font-size:13.5px;padding:8px 8px;border-radius:9px;display:flex;gap:5px;align-items:center;white-space:nowrap}
+.ahd .tabs button:hover{background:rgba(255,255,255,.1)}
+.ahd .tabs button[aria-current="true"]{background:rgba(255,255,255,.18);color:#fff}
+.ahd .tabs .n{background:#F3C969;color:#4A2F00;border-radius:999px;font-size:11px;padding:1px 7px}
+.ahd .sp{flex:1}
+.aisw{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.12);border-radius:999px;padding:5px 8px 5px 10px;white-space:nowrap}
+.aisw .st{min-width:22px}
+.aisw .switch{width:40px;height:24px}
+.aisw .switch i::after{top:3px;left:3px;width:18px;height:18px}
+.aisw .switch input:checked+i::after{left:19px}
+.ahd .ghostb{border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:6px 10px;font-size:12.5px;font-weight:700;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.ahd .ghostb:hover{background:rgba(255,255,255,.12)}
+.user{display:flex;align-items:center;gap:9px;font-size:12.5px;line-height:1.2;white-space:nowrap}
+.user .av{width:32px;height:32px;border-radius:50%;background:#F3C969;color:#4A2F00;display:grid;place-items:center;font-weight:700;font-size:13px}
+.user small{display:block;color:#F4DADD;font-size:11px}
+
+.pg{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.pg-h{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:12px 22px;border-bottom:1px solid var(--a-line);background:var(--a-card)}
+.pg-h h1{font-size:19px;margin:0;letter-spacing:-.01em}
+.pg-h .sub{font-size:12.5px;color:var(--a-muted)}
+.pg-h .sp,.sp{flex:1}
+.crumb{font-size:12px;color:var(--a-muted);display:flex;gap:6px;align-items:center;margin-bottom:2px}
+.crumb button{border:0;background:none;padding:0;color:var(--a-brand);font-weight:700;text-decoration:underline;text-underline-offset:3px;font-size:inherit}
+.pg-b{flex:1;min-height:0;overflow-y:auto;padding:16px 22px 26px}
+.pg-f{flex:0 0 auto;display:flex;gap:10px;align-items:center;padding:11px 22px;background:var(--a-card);border-top:1px solid var(--a-line)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:18px;align-items:start}
+.cols.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.stick{position:sticky;top:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.muted{color:var(--a-muted)} .xs{font-size:12px;color:var(--a-muted)} .small{font-size:13px;color:var(--a-muted)}
+.row{display:flex;gap:10px;align-items:center}
+.wrapr{flex-wrap:wrap}
+.mt4{margin-top:4px}.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mb0{margin-bottom:0}.mb8{margin-bottom:8px}
+.center{text-align:center}
+
+.b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 16px;border-radius:10px;border:0;background:var(--a-brand);color:#fff;font-weight:700;font-size:14px;white-space:nowrap}
+.b:hover{background:var(--a-brand-d)}
+.b:disabled{background:#CDBFC1;cursor:not-allowed}
+.b.sec{background:var(--a-card);color:var(--a-brand);border:1.5px solid var(--a-brand)}
+.b.sec:hover{background:var(--a-pink)}
+.b.sec:disabled{background:var(--a-card);color:#B7A9AB;border-color:#DCD0D1}
+.b.ghost{background:transparent;color:var(--a-brand)}
+.b.ghost:hover{background:var(--a-pink)}
+.b.green{background:var(--a-green)}
+.b.green:hover{background:#256642}
+.b.sm{min-height:32px;padding:0 12px;font-size:13px;border-radius:9px}
+.b.full{width:100%}
+.link{background:none;border:0;padding:0;color:var(--a-brand);font-weight:700;text-decoration:underline;text-underline-offset:3px;font-size:inherit}
+
+.card{background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.card.pink{background:var(--a-pink);border-color:#EFD9DC}
+.card.green{background:var(--a-green-l);border-color:#CDE5D5}
+.card.amber{background:var(--a-amber-l);border-color:#F2DDB5}
+.card.gold{background:var(--a-gold-l);border-color:#F1E0B1}
+.card h2{font-size:14.5px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.card h2 svg{color:var(--a-brand)}
+.badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 8px;font-size:11.5px;font-weight:700;background:var(--a-pink);color:var(--a-brand);white-space:nowrap}
+.badge.green{background:var(--a-green-l);color:var(--a-green)}
+.badge.amber{background:var(--a-amber-l);color:var(--a-amber)}
+.badge.gray{background:#F0EEEE;color:#555}
+.badge svg{width:13px;height:13px}
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:7px;padding:3px 8px;font-size:12px;font-weight:700;white-space:nowrap}
+.tag svg{width:13px;height:13px}
+.tag.fast{background:var(--a-green-l);color:var(--a-green)}
+.tag.review{background:var(--a-pink);color:var(--a-brand)}
+.tag.urgent{background:var(--a-amber-l);color:var(--a-amber)}
+.tag.fraud{background:#2B2325;color:#fff}
+.tag.appeal{background:var(--a-gold-l);color:var(--a-gold-d)}
+.tag.hold{background:#F0EEEE;color:#555}
+.tag.ai{background:var(--a-gold-l);color:var(--a-gold-d);border:1px dashed #D9B45B}
+.tag.ok{background:var(--a-green-l);color:var(--a-green)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--a-line);background:var(--a-card);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:700;color:var(--a-ink)}
+.chip:hover{border-color:var(--a-brand)}
+.chip[aria-pressed="true"]{border-color:var(--a-brand);background:var(--a-pink);color:var(--a-brand)}
+.segm{display:inline-flex;border:1.5px solid var(--a-line);border-radius:10px;overflow:hidden}
+.segm button{border:0;background:var(--a-card);padding:6px 12px;font-size:13px;font-weight:700;color:var(--a-muted)}
+.segm button+button{border-left:1.5px solid var(--a-line)}
+.segm button[aria-pressed="true"]{background:var(--a-pink);color:var(--a-brand)}
+.ref{font-family:"Courier New",monospace;font-weight:700;background:var(--a-pink);border-radius:8px;padding:2px 7px;color:var(--a-brand);font-size:12.5px}
+.banner{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px;background:var(--a-gold-l);border:1px solid #F1E0B1}
+.banner.info{background:var(--a-pink);border-color:#EFD9DC}
+.banner.green{background:var(--a-green-l);border-color:#CDE5D5}
+.banner.amber{background:var(--a-amber-l);border-color:#F2DDB5}
+.banner svg{margin-top:1px}
+.banner .sp{min-width:0}
+
+/* switch (as in C2) */
+.switch{position:relative;width:48px;height:28px;flex:0 0 auto;display:inline-block}
+.switch input{opacity:0;width:100%;height:100%;margin:0;position:absolute;inset:0;cursor:pointer;z-index:1}
+.switch i{position:absolute;inset:0;border-radius:999px;background:#CFC6C7;transition:.2s}
+.switch i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.switch input:checked+i{background:var(--a-green)}
+.switch input:checked+i::after{left:23px}
+.switch input:focus-visible+i{outline:3px solid var(--a-gold);outline-offset:2px}
+
+/* queue */
+.qtabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.qtab{border:1.5px solid var(--a-line);background:var(--a-card);border-radius:12px;padding:9px 14px;display:flex;flex-direction:column;align-items:flex-start;min-width:116px;text-align:left}
+.qtab b{font-size:21px;line-height:1.1}
+.qtab span{font-size:12px;color:var(--a-muted);font-weight:700;display:flex;gap:5px;align-items:center}
+.qtab:hover{border-color:var(--a-brand)}
+.qtab[aria-pressed="true"]{border-color:var(--a-brand);background:var(--a-pink)}
+.qtab[aria-pressed="true"] b,.qtab[aria-pressed="true"] span{color:var(--a-brand)}
+.qbar{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:12.5px;color:var(--a-muted)}
+table.qt{width:100%;border-collapse:separate;border-spacing:0;background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;overflow:hidden;font-size:13.5px}
+.qt th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--a-muted);text-align:left;padding:10px 12px;background:#FDFBFB;border-bottom:1px solid var(--a-line)}
+.qt td{padding:12px;border-bottom:1px solid var(--a-line);vertical-align:top}
+.qt tr:last-child td{border-bottom:0}
+.qt tr.go{cursor:pointer}
+.qt tr.go:hover td{background:#FDF7F7}
+.qt tr.me td:first-child{box-shadow:inset 3px 0 0 var(--a-brand)}
+.qt tr.dim td{color:#6E6668}
+.qt .nm{font-weight:700;font-size:14px}
+.qt .sm{font-size:12.5px;color:var(--a-muted);margin-top:2px}
+.qt .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.due{display:inline-block;font-weight:700;font-size:12.5px;padding:2px 8px;border-radius:999px;background:#F0EEEE;color:#555;white-space:nowrap}
+.due.soon{background:var(--a-amber-l);color:var(--a-amber)}
+.due.ok{background:var(--a-green-l);color:var(--a-green)}
+.due.late{background:var(--a-red-l);color:var(--a-red)}
+
+/* case review */
+.chead{background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;padding:14px 16px;margin-bottom:14px;display:flex;gap:18px;align-items:flex-start}
+.chead .who{flex:1;min-width:0}
+.chead .who h1{font-size:20px;margin:4px 0 6px}
+.chead .tags{display:flex;gap:6px;flex-wrap:wrap}
+.chead .meta{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:12.5px;color:var(--a-muted);margin-top:6px}
+.chead .meta span{display:inline-flex;gap:5px;align-items:center}
+.chead .clock{min-width:200px;border-left:1px solid var(--a-line);padding-left:16px}
+.chead .clock .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--a-muted);font-weight:700;margin-top:6px}
+.chead .clock .k:first-child{margin-top:0}
+.chead .clock .v{font-size:14.5px;font-weight:700}
+.mem-row{display:flex;gap:8px;flex-wrap:wrap}
+.mem{display:flex;gap:9px;align-items:center;border:1px solid var(--a-line);border-radius:12px;padding:8px 10px;background:var(--a-card);min-width:0}
+.mem .av{width:30px;height:30px;border-radius:50%;background:var(--a-pink);color:var(--a-brand);display:grid;place-items:center;font-weight:700;font-size:12px;flex:0 0 auto}
+.mem b{display:block;font-size:13px}
+.mem span{font-size:12px;color:var(--a-muted)}
+.mem.warn{border-color:#F2DDB5;background:var(--a-amber-l)}
+.chk{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--a-line);align-items:flex-start}
+.chk:first-of-type{border-top:0;padding-top:2px}
+.chk .st{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;color:#fff;margin-top:1px}
+.chk .st svg{width:15px;height:15px;stroke-width:3}
+.chk .st.ok{background:var(--a-green)}
+.chk .st.person{background:var(--a-amber)}
+.chk .st.fail{background:var(--a-red)}
+.chk .st.wait{background:#9A9193}
+.chk .main{flex:1;min-width:0}
+.chk .rq{font-weight:700;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chk .rq .rule{font-weight:400;font-size:12px;color:var(--a-muted)}
+.chk .val{font-size:13.5px;margin-top:3px}
+.chk .needs{font-size:12.5px;margin-top:2px;color:var(--a-muted)}
+.chk .srcs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}
+.chk .when{font-size:11.5px;color:var(--a-muted)}
+.chk.person{background:linear-gradient(90deg,var(--a-amber-l),rgba(255,244,224,0) 70%);margin:0 -16px;padding-left:16px;padding-right:16px}
+.doc{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--a-line)}
+.doc:first-of-type{border-top:0}
+.doc .ib{width:34px;height:34px;border-radius:10px;background:var(--a-pink);color:var(--a-brand);display:grid;place-items:center;flex:0 0 auto}
+.doc b{display:block;font-size:13.5px}
+.doc span{font-size:12.5px;color:var(--a-muted)}
+
+/* AI panel: dashed gold = suggestion, never a decision */
+div.ai{border:1.5px dashed #D9B45B;background:var(--a-gold-l);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.ai .hd{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;color:var(--a-gold-d);margin-bottom:8px}
+.ai .hd svg{color:var(--a-gold-d)}
+.ai .hd .sp{flex:1}
+.ai p{margin:0 0 8px;font-size:13.5px}
+.ai .guard{font-size:12px;color:var(--a-gold-d);font-weight:700;display:flex;gap:6px;align-items:center;margin-top:6px}
+.ai details{font-size:12.5px;margin-top:8px}
+.ai summary{cursor:pointer;font-weight:700;color:var(--a-gold-d)}
+.ai ul{margin:6px 0 0;padding-left:18px}
+div.ai.off{background:#F4F1F1;border-color:#CFC6C7}
+.flagc{background:var(--a-card);border:1px solid #E8CF94;border-radius:12px;padding:12px 14px;margin-top:10px}
+.flagc .t{display:flex;gap:8px;align-items:flex-start;font-weight:700;font-size:14px}
+.flagc .t svg{color:var(--a-amber);margin-top:1px}
+.flagc .why{font-size:13px;margin:6px 0}
+.flagc .ev{margin:6px 0;padding:0;list-style:none;font-size:12.5px}
+.flagc .ev li{display:flex;gap:8px;align-items:center;padding:5px 0;border-top:1px dashed var(--a-line);justify-content:space-between}
+.flagc .sg{background:var(--a-gold-l);border:1px dashed #D9B45B;border-radius:9px;padding:8px 10px;font-size:13px;margin:8px 0}
+.flagc .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.flagc.done{border-color:#CDE5D5;background:var(--a-green-l)}
+.flagc .res{font-size:13px;display:flex;gap:8px;align-items:flex-start;margin-top:6px}
+.flagc .res svg{color:var(--a-green);margin-top:1px}
+
+/* drawer */
+.scrim{position:absolute;inset:0;background:rgba(20,10,12,.4);z-index:20;animation:fd .18s}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:450px;max-width:100%;background:var(--a-card);z-index:21;box-shadow:-20px 0 40px rgba(20,10,12,.25);display:flex;flex-direction:column;animation:slide .22s ease-out}
+.drawer .dh{padding:14px 20px;border-bottom:1px solid var(--a-line);display:flex;align-items:center;gap:10px}
+.drawer .dh h2{margin:0;font-size:17px;flex:1}
+.drawer .db{flex:1;overflow-y:auto;padding:16px 20px}
+.drawer .df{padding:12px 20px;border-top:1px solid var(--a-line);display:flex;gap:10px;justify-content:flex-end}
+@keyframes slide{from{transform:translateX(30px);opacity:.5}to{transform:none;opacity:1}}
+@keyframes fd{from{opacity:0}to{opacity:1}}
+@keyframes up{from{transform:translate(-50%,20px);opacity:.6}to{transform:translate(-50%,0);opacity:1}}
+.fld{margin-bottom:14px}
+.fld>label,.fld>.lb{display:block;font-weight:700;font-size:13px;margin-bottom:6px}
+.fld .help{font-size:12px;color:var(--a-muted);margin-top:5px}
+textarea.ta{width:100%;min-height:92px;border:1.5px solid var(--a-line);border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;resize:vertical;background:var(--a-card);color:var(--a-ink)}
+input.tx,select.sel{width:100%;height:40px;border:1.5px solid var(--a-line);border-radius:10px;padding:0 12px;font:inherit;font-size:14px;background:var(--a-card);color:var(--a-ink)}
+textarea.ta:focus,input.tx:focus,select.sel:focus{outline:0;border-color:var(--a-brand)}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper button{width:36px;height:36px;border-radius:10px;border:1.5px solid var(--a-line);background:var(--a-card);display:grid;place-items:center;color:var(--a-brand)}
+.stepper output{font-size:20px;font-weight:700;min-width:26px;text-align:center}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:13.5px}
+.check input{width:20px;height:20px;accent-color:var(--a-brand);margin:1px 0 0;flex:0 0 auto}
+.vlist{list-style:none;margin:8px 0 0;padding:0;font-size:12.5px}
+.vlist li{display:flex;gap:7px;align-items:center;padding:2px 0;color:var(--a-muted)}
+.vlist li.on{color:var(--a-green);font-weight:700}
+.vlist svg{width:15px;height:15px}
+
+/* decision + letter */
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.opt{border:1.5px solid var(--a-line);background:var(--a-card);border-radius:14px;padding:12px 14px;text-align:left;display:flex;gap:10px;align-items:flex-start}
+.opt:hover{border-color:var(--a-brand)}
+.opt .rd{width:20px;height:20px;border-radius:50%;border:2px solid #C9BCBE;flex:0 0 auto;margin-top:2px;display:grid;place-items:center}
+.opt[aria-pressed="true"]{border-color:var(--a-brand);background:var(--a-pink)}
+.opt[aria-pressed="true"] .rd{border-color:var(--a-brand)}
+.opt[aria-pressed="true"] .rd::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--a-brand)}
+.opt b{display:block;font-size:14.5px}
+.opt span{display:block;font-size:12.5px;color:var(--a-muted);margin-top:2px}
+.calc{width:100%;border-collapse:collapse;font-size:13.5px}
+.calc td{padding:6px 0;border-top:1px solid var(--a-line);vertical-align:top}
+.calc td:last-child{text-align:right;font-weight:700;white-space:nowrap;padding-left:10px}
+.calc tr:first-child td{border-top:0}
+.calc tr.tot td{border-top:2px solid var(--a-ink);font-size:15.5px}
+.paper{background:#fff;border:1px solid var(--a-line);border-radius:6px;box-shadow:0 8px 24px -10px rgba(60,20,25,.3);padding:20px 24px;font-size:13px;line-height:1.5;color:#222}
+.paper .lh{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--a-brand);padding-bottom:10px;margin-bottom:12px;gap:12px}
+.paper .lh b{font-size:11.5px;color:var(--a-brand);letter-spacing:.05em;text-transform:uppercase}
+.paper h3{font-size:16px;margin:4px 0 6px}
+.paper .sec{border-top:1px solid #EEE4E5;padding:8px 0}
+.paper .sec .k{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--a-brand)}
+.paper .sec p{margin:2px 0}
+.paper ul{margin:4px 0 0;padding-left:18px}
+.paper li+li{margin-top:2px}
+.paper .ailine{margin-top:8px;font-size:12px;background:var(--a-gold-l);border-radius:8px;padding:8px 10px}
+.paper .foot{margin-top:10px;font-size:11px;color:#8A8082;text-align:center}
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl li{position:relative;padding:0 0 16px 34px}
+.tl li::before{content:"";position:absolute;left:11px;top:24px;bottom:-2px;width:2px;background:var(--a-line)}
+.tl li:last-child::before{display:none}
+.tl li .dot{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--a-card);border:2px solid var(--a-line);color:#fff}
+.tl li.done .dot{background:var(--a-green);border-color:var(--a-green)}
+.tl li.done::before{background:var(--a-green)}
+.tl li.cur .dot{background:var(--a-card);border-color:var(--a-brand);box-shadow:0 0 0 4px var(--a-pink)}
+.tl li.cur .dot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--a-brand)}
+.tl li b{display:block;font-size:14px}
+.tl li .d{font-size:12.5px;color:var(--a-muted);margin-top:2px}
+.tl li.cur b{color:var(--a-brand)}
+.tl li .x{font-size:12.5px;margin-top:6px;background:var(--a-pink);border-radius:10px;padding:7px 10px}
+.okbig{width:64px;height:64px;border-radius:50%;background:var(--a-green);color:#fff;display:grid;place-items:center;margin:6px auto 12px}
+.okbig svg{width:34px;height:34px}
+
+/* audit */
+.afil{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.alog{background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;overflow:hidden}
+.arow{display:grid;grid-template-columns:118px 126px minmax(0,1fr) 62px;gap:12px;padding:11px 14px;border-top:1px solid var(--a-line);font-size:13px;align-items:start}
+.arow:first-child{border-top:0}
+.arow .tm{font-size:12px;color:var(--a-muted);font-variant-numeric:tabular-nums}
+.arow .what b{display:block}
+.arow .what .d{font-size:12.5px;color:var(--a-muted);margin-top:2px}
+.arow .what .pu{font-size:11.5px;color:var(--a-muted);margin-top:3px}
+.arow .what .ro{font-size:12.5px;margin-top:5px;background:var(--a-gold-l);border-radius:8px;padding:6px 9px}
+.actor{display:inline-flex;align-items:center;gap:5px;border-radius:7px;padding:2px 8px;font-size:12px;font-weight:700}
+.actor.sys{background:#EEF0F2;color:#3C4654}
+.actor.ai{background:var(--a-gold-l);color:var(--a-gold-d)}
+.actor.hum{background:var(--a-pink);color:var(--a-brand)}
+.arow.ovr{background:#FFFBF1}
+.seal{font-family:"Courier New",monospace;font-size:11px;color:#8A8082;text-align:right}
+
+/* appeal */
+.exc{border:1px solid var(--a-line);border-radius:12px;background:#FDFBFB;padding:12px 14px;font-size:12.5px;line-height:1.55;max-height:170px;overflow:hidden;position:relative;color:#444}
+.exc::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(transparent,#FDFBFB)}
+.exc.open{max-height:none}
+.exc.open::after{display:none}
+.cite{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--a-line);font-size:13px}
+.cite:first-of-type{border-top:0}
+.cite svg{margin-top:1px}
+.cite .ok{color:var(--a-green)}
+.cite .no{color:var(--a-amber)}
+.pts{margin:0;padding-left:20px;font-size:13.5px}
+.pts li+li{margin-top:5px}
+.diff{background:var(--a-green-l);border-radius:6px;padding:1px 6px;font-weight:700;color:var(--a-green)}
+
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:72px;z-index:40;background:#1F1F1F;color:#fff;border-radius:12px;padding:11px 16px;font-size:13.5px;display:flex;gap:10px;align-items:center;animation:up .25s ease-out;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:80%}
+.toast svg{color:#7BD39B}
+
+/* additions: ask screen, decision options, drawer offset */
+.chip.row{display:inline-flex;gap:6px;align-items:center}
+.chip svg{width:15px;height:15px}
+.askit{display:flex;gap:11px;align-items:flex-start;padding:10px 12px;border:1.5px solid var(--a-line);border-radius:12px;margin-bottom:8px;cursor:pointer;background:var(--a-card)}
+.askit:hover{border-color:var(--a-brand)}
+.askit.on{border-color:var(--a-brand);background:var(--a-pink)}
+.askit input{width:20px;height:20px;accent-color:var(--a-brand);margin:1px 0 0;flex:0 0 auto}
+.askit .tx{min-width:0;display:block}
+.askit b{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.askit .d{display:block;font-size:12.5px;color:var(--a-muted);margin-top:3px}
+.stepper button:disabled{opacity:.35;cursor:not-allowed}
+.tl .dot svg{width:14px;height:14px;stroke-width:3}
+.opt .tx{margin:0;color:var(--a-ink);font-size:14px}
+.opt .tx span{margin-top:2px}
+.ruleshow{background:#FDFBFB;border:1.5px solid var(--a-line);border-radius:10px;padding:9px 12px;font-size:13.5px;color:var(--a-ink)}
+.sms{background:#F0EEEE;border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:13px;line-height:1.45}
+.okbig.no{background:#6E6668}
+.scrim,.drawer{top:56px}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="t"><b>IMV · Caseworker desk <span>prototype (A2)</span></b><small class="concept" title="Student concept for a university project. All people, numbers and records are invented demo data.">University concept · invented demo data · not an official service</small></div>
+  <div class="sp"></div>
+  <div class="seg" role="group" aria-label="Demo case">
+    <button id="scL" aria-pressed="true">Lucía · fast track</button>
+    <button id="scD" aria-pressed="false">Dani &amp; Marta · AI flag</button>
+    <button id="scR" aria-pressed="false">Rosa · in person</button>
+    <button id="scJ" aria-pressed="false">Javier · appeal</button>
+  </div>
+  <button class="tb-btn mobonly" id="navBtn">Screens</button>
+  <button class="tb-btn" id="notesBtn">Research &amp; notes</button>
+  <button class="tb-btn" id="recBtn" title="Hide everything except the desktop window, for screen recording">Recording view</button>
+</header>
+<button class="tb-btn exitrec" id="exitRec">Exit recording view</button>
+<div class="stage">
+  <aside class="nav" aria-label="Screens">
+    <h3>Demo case</h3>
+    <div class="case-card" id="caseCard"></div>
+    <h3>Screens</h3>
+    <ol class="slist" id="slist"></ol>
+    <div class="row">
+      <button class="tb-btn" id="restart">Restart case</button>
+      <button class="tb-btn" id="nextBtn">Next screen →</button>
+    </div>
+  </aside>
+  <main class="win-wrap" id="wrap">
+    <div class="mobhint">Desktop screens: scroll sideways inside this box, or open the link on a larger screen.</div>
+    <div class="win-scale" id="scaler">
+      <div class="win">
+        <div class="wbar"><i></i><i></i><i></i><span class="wt">IMV Caseworker desk · PROTOTYPE · demo data · not an official service</span></div>
+        <div class="app" id="app"></div>
+      </div>
+    </div>
+  </main>
+  <aside class="notes" id="notes" aria-label="About this screen"></aside>
+</div>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="ovT">
+  <div class="box">
+    <button class="tb-btn x" id="ovClose">Close</button>
+    <h2 id="ovT">Research &amp; design notes · A2 caseworker screens</h2>
+    <p class="muted">What we researched, what it changed in the design, and the shared case details the video team and C2 should reuse. Checked against the sources at the bottom on 28 Nov 2026.</p>
+
+    <h4>1 · EU AI Act: what applies to a benefit desk and how the screens answer it</h4>
+    <p>An AI system that public authorities use to evaluate who gets essential public assistance benefits, including granting, reducing, revoking or reclaiming them, is <b>high-risk</b> (Annex III, point 5(a)). The Commission's draft guidelines say a system that flags benefit applications for fraud is high-risk too, because a flag leads to more scrutiny, delay or refusal. We therefore design the whole desk as high-risk.</p>
+    <div class="tbl"><table>
+      <tr><th>Requirement</th><th>Article</th><th>What the screens do</th></tr>
+      <tr><td>Log events automatically so the system can be traced</td><td>Art. 12; deployers keep logs at least 6 months (26(6))</td><td><b>Audit log:</b> data checks, AI summaries and flags, human decisions and overrides, each with who, when, what data and why. Append-only, sealed entries. We propose keeping it for the life of the case plus 4 years (the review window in Ley 19/2021, art. 19.1).</td></tr>
+      <tr><td>Tell the deployer what the system does and where it stops</td><td>Art. 13</td><td><b>About this AI</b> screen: what it does, what it never does, what it looked at and what it ignores.</td></tr>
+      <tr><td>Human oversight: understand the limits, notice automation bias, interpret the output, override it, stop it</td><td>Art. 14(4)(a)–(e)</td><td>Suggestions are dashed gold and labelled "AI suggestion · you decide". Every flag needs an answer (agree, override with a reason, or ask for information) before the decision opens. The <b>AI assist switch</b> in the header is the stop button.</td></tr>
+      <tr><td>Oversight by people with competence, training and authority; monitor use</td><td>Art. 26(2), 26(5); Art. 4 (AI literacy)</td><td>A named caseworker signs every decision. Fast-track approvals still need a confirmation tick, and 1 in 10 is re-checked by a second person (our proposal against automation bias).</td></tr>
+      <tr><td>Tell affected people that AI was used; explain its role</td><td>Art. 26(11), Art. 86</td><td>Every letter says a computer helped check the data and write the letter, and who decided. The case audit can be exported on request.</td></tr>
+      <tr><td>Fundamental-rights impact assessment; registration of the system by public bodies</td><td>Art. 27, Art. 26(8)</td><td>Not a screen. Listed in "About this AI" as a launch duty of INSS.</td></tr>
+      <tr><td>Banned: social scoring, and predicting offences from profiling alone</td><td>Art. 5(1)(c) and (d)</td><td>Flags come only from <b>specific facts a person can check</b> (for example "same IBAN in 2 other open applications"). No risk score, no profile, no use of name, nationality or postcode. A flag never refuses a case.</td></tr>
+    </table></div>
+    <p class="muted"><b>Dates and caveats.</b> The Digital Omnibus on AI (Regulation (EU) 2026/1744, published 24 Jul 2026) moved the Annex III high-risk obligations from 2 Aug 2026 to <b>2 Dec 2027</b>. That date comes from editorial summaries, not the Official Journal text, so confirm it before you submit. The Commission's high-risk classification guidelines were still a draft (consultation until 23 Jun 2026) when we checked. Narrow tasks such as summarising or translating may fall under the art. 6(3) exemption if the caseworker stays responsible, but we do not rely on that.</p>
+
+    <h4>2 · Which data INSS can check, and on what basis</h4>
+    <div class="tbl"><table>
+      <tr><th>Source</th><th>What the desk sees</th><th>Rule in Ley 19/2021</th><th>Consent</th></tr>
+      <tr><td>Hacienda (AEAT)</td><td>Income and assets of the previous year</td><td>Art. 21.7</td><td>Yes: each person involved authorises it expressly</td></tr>
+      <tr><td>Padrón (INE database)</td><td>Who is registered at the address, and since when</td><td>Art. 21.3, 21.4</td><td>No: art. 21.4 says the registered people's consent is not needed</td></tr>
+      <tr><td>Civil registry</td><td>Family ties: births, marriages, custody entries</td><td>Art. 21.4</td><td>Covered by the general consent on the form unless a law already allows access</td></tr>
+      <tr><td>SEPE</td><td>Unemployment benefit and its end date</td><td>Art. 11.5; DA 12</td><td>As above</td></tr>
+      <tr><td>Seguridad Social records</td><td>Current wages, pensions, contributions (INSS's own data)</td><td>Art. 11.5, 20.1</td><td>No: INSS's own records</td></tr>
+      <tr><td>Hacienda and Catastro</td><td>Savings and property for the asset limit</td><td>Art. 11.3, 21.7</td><td>With the Hacienda authorisation (our assumption: confirm for Catastro)</td></tr>
+    </table></div>
+    <p>Art. 21.8: nobody can be required to prove what the Social Security already has to know. That is why the "ask the citizen" screen only lists documents the State cannot get itself, and shows a "we will not ask for" list.</p>
+
+    <h4>3 · GDPR basics we built in</h4>
+    <ul>
+      <li><b>Legal basis is law, not consent.</b> The INSS processes IMV data mainly to meet a legal obligation or a public-interest task (GDPR art. 6(1)(c)/(e)); consent is residual (for example for the mobile number and email, and for data no law already opens). The real IMV form says that if the person does not consent, they have 10 working days to provide the documents. Art. 23.1 of the Ley: public bodies supply data to the Social Security without prior consent. Art. 23.5: specially protected data needs express, informed authorisation.</li>
+      <li><b>Purpose and minimisation.</b> The case file shows only what the IMV needs. Data is used only to decide, pay and review the benefit (art. 23.4: no other use).</li>
+      <li><b>No solely automated decision with legal effect (GDPR art. 22).</b> A person decides every approval and refusal. The AI only summarises and flags.</li>
+      <li><b>Access is audited.</b> The "Who viewed this case" tab records worker identity, time, action and purpose for every access.</li>
+      <li><b>Rights.</b> People can ask to see, correct, delete or limit their data, or withdraw consent, at a CAISS, and complain to the AEPD. The letter says so.</li>
+    </ul>
+
+    <h4>4 · Design decisions that follow from the research</h4>
+    <ul>
+      <li>The AI never approves or refuses. It writes a summary, raises flags with reasons and evidence, and drafts the plain-language letter. Only a named caseworker decides.</li>
+      <li>The <b>facts</b> (the data checks, each with its source) are separate from the <b>suggestions</b> (dashed gold). With AI assist off, the checks and the audit log still work.</li>
+      <li>An override is a normal, logged action with a reason and a rule, not a failure. Overriding the AI is what art. 14(4)(d) asks the human to be able to do.</li>
+      <li>A refusal cannot be recorded without a ground, the rule and the reason in plain words. The letter is generated from those three things.</li>
+      <li>Asking for information: only what is missing, 10 working days (Ley 39/2015, art. 68), the 30-day clock pauses (art. 22.1.a), a reminder 3 days before, and no automatic closing: when the deadline passes a person looks at the case again. Messages never contain links (Guide, slide 7).</li>
+      <li>Appeals: the system blocks the original decision-maker and anyone who touched the case. A long, AI-written appeal is summarised into points; the full text stays attached and a person reads it. Length, style and AI use are never signals. Legal citations that cannot be matched are ignored, not held against the person.</li>
+    </ul>
+
+    <h4>5 · Shared case sheet (so C2's phone, the caseworker desk and the video match)</h4>
+    <div class="tbl"><table>
+      <tr><th>Case</th><th>Caseworker screens show</th><th>Key dates and amount</th></tr>
+      <tr><td><b>Lucía</b> · IMV-2026-0418236</td><td>Fast track + urgent (2 children). 8 of 8 checks met, no flags. Approved by <span data-n="pablo">Pablo Serrano</span>.</td><td>Applied Fri 27 Nov 21:14 · decided Wed 2 Dec 10:24 · €1,173.15 a month from 1 Dec · review deadline 19 Jan 2027</td></tr>
+      <tr><td><b>Dani &amp; Marta</b> · IMV-2026-0418977</td><td>Needs review. 2 AI flags: no couple registration; Hugo's shared custody. <span data-n="elena">Elena Gil</span> overrides the first (art. 21.4) and confirms the second (art. 13.4).</td><td>Applied Fri 27 Nov 18:02 · decided Fri 11 Dec 12:47 · €946.34 a month from 1 Dec · review deadline 27 Jan 2027</td></tr>
+      <tr><td><b>Rosa Martín Gil</b> · IMV-2026-0419102</td><td>In person at CAISS Alcalá (<span data-n="carmen">Carmen Vidal</span>), urgent (no income). The padrón still shows her old address, so the desk asks for one document with a 10-working-day deadline. Letters by post.</td><td>Applied Mon 30 Nov · request Thu 3 Dec (deadline Fri 18 Dec) · she brings it Mon 7 Dec · approved Mon 7 Dec 16:05 · €733.60 a month from 1 Dec</td></tr>
+      <tr><td><b>Javier Campos León</b> · IMV-2026-0417455 · appeal -R1</td><td>Refused Fri 20 Nov by <span data-n="pablo2">Pablo Serrano</span> on 2025 income. His 4,312-word AI-written appeal is reviewed by <span data-n="elena2">Elena Gil</span>.</td><td>Appeal filed Mon 30 Nov 23:12 (deadline Thu 7 Jan 2027) · reviewed Thu 3 Dec 15:32 · approved €93.60 a month from 1 Dec</td></tr>
+    </table></div>
+    <p class="muted">Amounts use C2's 2026 maths: €733.60 base, +30% per extra person up to 2.2×, +22% single parent, child supplement €115 / €80.50 / €57.50. The consolidated BOE text (art. 13.2.e) still lists €100 / €70 / €50, so please check the 2026 figures against the current revaluation. Also check art. 21.4: the BOE waives only the 2-year prior-registration rule when a couple has children in common. Our screens use that wording; C2 and the Guide say "no registration needed", so please align them. Art. 21.7 asks each adult to authorise the Hacienda check, so the Dani &amp; Marta case shows Marta's authorisation (C2 only shows Dani's).</p>
+
+    <h4>6 · Cast names (change them here, the screens update)</h4>
+    <div class="row-copy" style="flex-wrap:wrap">
+      <label>Caseworker (Lucía, Rosa; Javier's first decision)<br><input id="nmPablo" type="text" value="Pablo Serrano" style="width:210px;padding:7px 9px"></label>
+      <label>Caseworker (Dani &amp; Marta; Javier's appeal)<br><input id="nmElena" type="text" value="Elena Gil" style="width:210px;padding:7px 9px"></label>
+      <label>CAISS agent (Rosa)<br><input id="nmCarmen" type="text" value="Carmen Vidal" style="width:210px;padding:7px 9px"></label>
+      <button class="tb-btn" id="nmSave">Apply names</button>
+    </div>
+
+    <h4>7 · Recording script for A3 (what to click)</h4>
+    <ol>
+      <li><b>Lucía</b> (Wed 2 Dec): Queue → open Lucía → show the 8 checks with sources and the AI summary → Go to decision → Approve → tick → Record decision. C2's lock screen shows the same time, 10:24.</li>
+      <li><b>Dani &amp; Marta</b> (Fri 11 Dec): open the case → read the two AI flags → Override the household flag, pick "child in common" → Confirm → Decision → Approve → Audit log shows the override.</li>
+      <li><b>Rosa</b> (Thu 3 Dec): open the case → "Needs a person" check → Ask the citizen → send by post, SMS and CAISS → "Rosa brings the document" → Decision → Approve → paper letter.</li>
+      <li><b>Javier</b> (Thu 3 Dec): Appeals tab → open his appeal → AI summary and citation check → Re-run checks → Decision: overturn → Record.</li>
+    </ol>
+
+    <h4>8 · Contribution-table row (A2)</h4>
+    <div class="row-copy"><p id="rowTxt"><b>A2 · [Name]</b> — Researched the EU AI Act rules for AI in benefit decisions, the data INSS can check and basic GDPR consent rules. Designed data use, consent and the role of AI, and built the caseworker screens (queue, case review with data checks and AI flags, requests for information, decision and letter, audit log, appeals) and published the prototype link.</p><button class="tb-btn" id="copyRow">Copy</button></div>
+
+    <h4>Sources</h4>
+    <ul>
+      <li><a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/annex-3" target="_blank" rel="noopener">AI Act Service Desk (European Commission) · Annex III</a>; articles <a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-12" target="_blank" rel="noopener">12</a>, <a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-14" target="_blank" rel="noopener">14</a>, <a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-26" target="_blank" rel="noopener">26</a>, <a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-27" target="_blank" rel="noopener">27</a>, <a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-5" target="_blank" rel="noopener">5</a>, <a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-86" target="_blank" rel="noopener">86</a></li>
+      <li><a href="https://ai-act-service-desk.ec.europa.eu/en/essential-services" target="_blank" rel="noopener">AI Act Service Desk · essential services (draft classification guidelines)</a> and <a href="https://www.mccannfitzgerald.com/knowledge/data-privacy-and-cyber-risk/essential-services-spotlight-eu-ai-act-draft-guidelines-on-high-risk-ai-classification" target="_blank" rel="noopener">McCann FitzGerald briefing on the draft</a></li>
+      <li><a href="https://fpf.org/blog/the-ai-act-implementation-timeline-what-changes-under-the-ai-omnibus/" target="_blank" rel="noopener">Future of Privacy Forum · AI Omnibus timeline</a> and <a href="https://www.regulation-ai.eu/en/omnibus/" target="_blank" rel="noopener">regulation-ai.eu · Omnibus</a></li>
+      <li><a href="https://boe.es/buscar/pdf/2021/BOE-A-2021-21007-consolidado.pdf" target="_blank" rel="noopener">BOE · Ley 19/2021 del ingreso mínimo vital (consolidated)</a></li>
+      <li><a href="https://www.seg-social.es/descarga/ca/SolicitudIMV" target="_blank" rel="noopener">Seguridad Social · IMV application form</a> and <a href="https://www.aepd.es/documento/premio-rgpd-mod-b-2020-inss-anexos-ii.pdf" target="_blank" rel="noopener">AEPD · INSS data-protection document</a></li>
+      <li>Ley 39/2015 (arts. 22.1.a, 68) and Ley 36/2011 (art. 71) as cited in the Citizen Service Guide; not re-fetched here.</li>
+    </ul>
+  </div>
+</div>
+<script>
+/* =====================================================================
+   HELPERS · money, dates (UTC, so every viewer sees the same days), icons
+   ===================================================================== */
+const BASE = 733.60;                 // 2026 guaranteed income, one adult, per month (same as C2)
+const ASSET_BASE = BASE * 12 * 3;    // 26,409.60
+const CHILD = {'0-2':115, '3-5':80.50, '6-17':57.50};
+const r2 = n => Math.round(n*100)/100;
+const eur = n => '€' + Number(n).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const eur0 = n => '€' + Math.round(n).toLocaleString('en-GB');
+const eurEs = n => Number(n).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €';
+const eur0Es = n => Math.round(n).toLocaleString('es-ES') + ' €';
+
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DOWL = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MONLES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const DOWES = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const HOL = ['12-08','12-25','01-01','01-06'];          // national holidays in the window (same set as C2)
+const D = s => { const [y,m,d] = s.slice(0,10).split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); };
+const addDays = (d,n) => new Date(d.getTime() + n*864e5);
+const pad2 = n => String(n).padStart(2,'0');
+const isWork = d => { const w = d.getUTCDay(); return w!==0 && w!==6 && !HOL.includes(pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate())); };
+const addWork = (d,n) => { let c = d; while (n>0){ c = addDays(c,1); if (isWork(c)) n--; } return c; };
+const fd = (d,y) => DOW[d.getUTCDay()]+' '+d.getUTCDate()+' '+MON[d.getUTCMonth()]+(y?' '+d.getUTCFullYear():'');
+const fdl = d => DOWL[d.getUTCDay()]+' '+d.getUTCDate()+' '+MONL[d.getUTCMonth()]+' '+d.getUTCFullYear();
+const fdn = d => d.getUTCDate()+' '+MONL[d.getUTCMonth()]+' '+d.getUTCFullYear();
+const fdnEs = d => d.getUTCDate()+' de '+MONLES[d.getUTCMonth()]+' de '+d.getUTCFullYear();
+const fdlEs = d => DOWES[d.getUTCDay()]+' '+d.getUTCDate()+' de '+MONLES[d.getUTCMonth()]+' de '+d.getUTCFullYear();
+const dayDiff = (a,b) => Math.round((b-a)/864e5);
+const hm = m => pad2(Math.floor(m/60))+':'+pad2(m%60);
+const toMin = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const seal = s => { let h = 5381; for (const ch of s) h = ((h<<5)+h+ch.charCodeAt(0))>>>0; return h.toString(16).padStart(8,'0').slice(0,6); };
+const initials = n => n.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
+
+/* cast names: editable from the notes panel, kept in localStorage when allowed */
+const N = {pablo:'Pablo Serrano', elena:'Elena Gil', carmen:'Carmen Vidal'};
+try { const sv = JSON.parse(localStorage.getItem('imvA2names')); if (sv) Object.assign(N, sv); } catch(e){}
+
+/* =====================================================================
+   ICONS (same line style as C2) and source badges
+   ===================================================================== */
+const P = {
+  home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  euro:'<path d="M17 6.5a7 7 0 1 0 0 11"/><path d="M4 10h9M4 14h9"/>',
+  pin:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.5-5.5 7-5.5s6.2 2 7 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14c2.4 0 4 1.5 4.5 4"/>',
+  doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  chat:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
+  phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  book:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+  brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5h7v2M3 12.5h18"/>',
+  city:'<path d="M4 21V9l6-4v16M10 21V3l10 5v13M2 21h20M13.5 9h3M13.5 13h3M13.5 17h3"/>',
+  left:'<path d="M15 5l-7 7 7 7"/>',
+  right:'<path d="M9 5l7 7-7 7"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8v.2"/>',
+  alert:'<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.2"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  minus:'<path d="M5 12h14"/>',
+  scale:'<path d="M12 4v16M6 7h12M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0zM8 20h8"/>',
+  cal:'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  fast:'<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>',
+  card:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
+  queue:'<path d="M4 6h16M4 12h16M4 18h10"/>',
+  log:'<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  send:'<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  pause:'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
+  ban:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  swap:'<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  hand:'<path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4a1.5 1.5 0 0 1 3 0v7M14 10V5.5a1.5 1.5 0 0 1 3 0V14c0 4-2 7-6 7-3 0-4.500-1.500-6-4l-2-3.500a1.500 1.500 0 0 1 2.500-1.500L8 14"/>',
+  laptop:'<rect x="5" y="5" width="14" height="10" rx="1.500"/><path d="M3 19h18"/>',
+  down:'<path d="M6 9l6 6 6-6"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'
+};
+const I = (n, cls='') => `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]||''}</svg>`;
+const SRC_ICON = {'Hacienda':'euro','Hacienda (AEAT)':'euro','Padrón':'city','Civil registry':'book','SEPE':'brief','Seguridad Social':'shield','You':'user','Court ruling':'scale','Catastro':'pin','DNI register':'card','Paper form':'doc','Documents sent':'doc','Padrón certificate':'city','Your answer':'user','Corrected by you':'edit'};
+const src = s => `<span class="badge">${I(SRC_ICON[s]||'info')}${esc(s)}</span>`;
+const srcs = a => (a||[]).map(src).join('');
+const ROUTE = {fast:['Fast track','fast','fast'], review:['Needs review','review','eye'], fraud:['Fraud check','fraud','shield'], appeal:['Appeal','appeal','scale']};
+const tagRoute = r => `<span class="tag ${ROUTE[r][1]}">${I(ROUTE[r][2])}${ROUTE[r][0]}</span>`;
+const tagUrgent = u => (u&&u.length) ? `<span class="tag urgent" title="${esc(u.join(' · '))}">${I('alert')}Urgent · ${esc(u[0])}</span>` : '';
+const CHAN = {online:['laptop','Online'], person:['hand','In person'], phone:['phone','Phone (020)']};
+</script>
+<script>
+/* =====================================================================
+   CASE DATA · shared with C2 (same people, amounts, dates)
+   Each case builder returns everything the screens need. Names come from N.
+   ===================================================================== */
+function estimate(c){
+  const kids = c.kids.length, n = c.adults + kids;
+  let scale = Math.min(1 + 0.3*(n-1), 2.2);
+  const single = c.adults === 1 && kids > 0 && c.single === true;
+  if (single) scale += 0.22;
+  const guaranteed = r2(BASE*scale);
+  const income = Math.max(0, Number(c.income)||0);
+  const main = r2(Math.max(0, guaranteed - income));
+  const supp = r2(c.kids.reduce((a,k)=>a+CHILD[k.band],0));
+  const assetLimit = r2(ASSET_BASE*Math.min(1 + 0.4*(n-1), 2.6));
+  return {guaranteed, income, main, supp, total: r2(main + supp), single, assetLimit, scale, kids:c.kids};
+}
+const ck = (id,req,rule,res,val,need,src,when,act) => ({id,req,rule,res,val,need,src,when,act});
+const LOOKED = ['The application form and the checks below, with their sources','Documents the citizen uploaded, read as text (the original always stays attached)'];
+const NOTUSED = 'Name, nationality, postcode, writing style, or anything from other people\'s cases. No risk score is produced.';
+
+function mkL(){
+  const kids = [{band:'6-17', n:'Sara (8)'},{band:'3-5', n:'Mateo (4)'}];
+  const est = estimate({adults:1, kids, single:true, income:300});
+  return {
+    key:'L', btn:'Lucía · fast track', title:'Lucía · fast track',
+    blurb:'Single mother of Sara (8) and Mateo (4). All 8 checks pass on official data, so her case is on the fast track. The caseworker confirms and approves it in minutes.',
+    user:{name:N.pablo, role:'Caseworker · INSS Madrid'}, now:'2026-12-02', start:'10:17', decAt:'10:24', decDate:'2026-12-02',
+    ref:'IMV-2026-0418236', name:'Lucía Fernández Ruiz', first:'Lucía', dni:'•••••234-K', age:34, city:'Getafe',
+    addr:'Calle Hortensia 14, 3ºB, 28903 Getafe (Madrid)', ch:'online', chLabel:'Online · Cl@ve', rec:'2026-11-27', recT:'21:14',
+    route:'fast', urgent:['2 children under 18'], mode:'case', paper:false,
+    members:[{n:'Lucía Fernández Ruiz',rel:'Applicant',info:'34'},{n:'Sara',rel:'Daughter',info:'8'},{n:'Mateo',rel:'Son',info:'4'}],
+    est, incomeTxt:'€300 a month (2025: €3,600)', fromTxt:'1 December 2026', fromTxtEs:'1 de diciembre de 2026',
+    checks:[
+      ck('id','Identity','Ley 19/2021, art. 21.1','ok','DNI •••••234-K is valid and matches the application','Valid DNI, NIE or equivalent',['DNI register'],'27 Nov'),
+      ck('age','Age','art. 4.1.b, 5.2','ok','34 years old, with children in the household','At least 23, or part of a household with children',['Civil registry'],'27 Nov'),
+      ck('res','Legal residence for at least a year','art. 10.1.a, 21.3','ok','Registered at Calle Hortensia 14, Getafe since 2019','Legal and continuous residence for the year before applying',['Padrón'],'27 Nov'),
+      ck('adults','Adults in the household','art. 6, 13.2.c, 21.4','ok','Lucía is the only adult registered at the address. Single-parent supplement applies (+22%)','One household per address; the supplement needs the only registered parent',['Padrón','Civil registry'],'27 Nov'),
+      ck('kids','Children and custody','art. 13.2.e, 13.4','ok','Sara (8) and Mateo (4), both registered at the address. No other parent registered','Children count where they are registered; the supplement depends on age',['Civil registry','Padrón'],'27 Nov'),
+      ck('inc','Income','art. 11.2, 20','ok','2025: €3,600 (€300 a month). Now: €300 a month. No unemployment benefit. No child maintenance (her answer)','Below the guaranteed income for 3 people: €1,335.15 a month',['Hacienda','Seguridad Social','SEPE','Your answer'],'27 Nov'),
+      ck('assets','Savings and property','art. 11.3, Annex II','ok','Below €47,537','Below €47,537 for a household of 3',['Hacienda','Catastro'],'27 Nov'),
+      ck('auth','Authorisations and declaration','art. 5.1, 21.7','ok','Lucía authorised Hacienda, SEPE and the civil registry on 27 Nov at 21:12. The padrón needs no consent (art. 21.4)','Each adult authorises the Hacienda check',['You'],'27 Nov')
+    ],
+    docs:[], docsNote:'Nothing was needed and nothing was uploaded. The State already holds what the rules ask for.',
+    ai:{
+      summary:'Lucía is a single parent with two children (8 and 4), all registered at the same Getafe address since 2019. Her income was €3,600 in 2025 and is about €300 a month now. All 8 requirements are met on official data. Nothing is missing and nothing is flagged.',
+      next:'No flags. Open the decision when you have read the checks.', looked:LOOKED, notUsed:NOTUSED, flags:[]
+    },
+    data:[['Income 2025: €3,600','Hacienda (AEAT) · checked 27 Nov'],['Income now: €300 a month','Seguridad Social records · confirmed by you'],['You, Sara and Mateo at your Getafe address since 2019','Padrón via INE · checked 27 Nov'],['Sara and Mateo are your children; you are the only registered parent','Civil registry · checked 27 Nov'],['No unemployment benefit','SEPE · checked 27 Nov'],['Savings and property below €47,537','Hacienda and Catastro · checked 27 Nov'],['No child maintenance received','Your answer · 27 Nov']],
+    dataEs:[['Ingresos 2025: 3.600 €','Hacienda (AEAT) · comprobado el 27 nov'],['Ingresos actuales: 300 € al mes','Registros de la Seguridad Social · confirmado por ti'],['Tú, Sara y Mateo, en tu domicilio de Getafe desde 2019','Padrón (INE) · comprobado el 27 nov'],['Sara y Mateo son tus hijos; eres la única progenitora empadronada','Registro Civil · comprobado el 27 nov'],['Sin prestación por desempleo','SEPE · comprobado el 27 nov'],['Ahorros y bienes por debajo de 47.537 €','Hacienda y Catastro · comprobado el 27 nov'],['No recibes pensión de alimentos','Tu respuesta · 27 nov']],
+    rules:'Ley 19/2021 del Ingreso Mínimo Vital: art. 10 (requirements), art. 11 (income and asset limits), art. 13 (amount, including the 22% single-parent supplement), art. 14 (start date). Child supplement (complemento de ayuda para la infancia), 2026 amounts.',
+    rulesEs:'Ley 19/2021 del Ingreso Mínimo Vital: art. 10 (requisitos), art. 11 (límites de ingresos y patrimonio), art. 13 (cuantía, con el complemento del 22 % de monoparentalidad), art. 14 (fecha de efectos). Complemento de ayuda para la infancia, importes de 2026.',
+    whoDecided:[], whoDecidedEs:[],
+    audit0:[
+      ['2026-11-27 21:12','sys','Application service','system','Authorisations recorded','Lucía authorised the Hacienda, SEPE and civil registry checks (art. 21.7). The padrón needs none (art. 21.4).','Obtain the legal basis for the data checks'],
+      ['2026-11-27 21:14','sys','Application service','system','Application received','Online, signed in with Cl@ve. Household: 1 adult, 2 children.','Process the application'],
+      ['2026-11-27 21:14','sys','Data checks','data','Hacienda (AEAT) queried','Income 2025: €3,600. Assets below the limit.','Check the income and asset requirements (art. 11, 21.7)'],
+      ['2026-11-27 21:14','sys','Data checks','data','Padrón (INE) queried','Address history and people registered at the address.','Check household and residence (art. 6, 10.1.a, 21.4)'],
+      ['2026-11-27 21:14','sys','Data checks','data','Civil registry queried','Sara and Mateo are her children; no other parent registered.','Check family ties (art. 21.4)'],
+      ['2026-11-27 21:15','sys','Data checks','data','SEPE queried','No unemployment benefit on record.','Check other benefits (art. 20.1)'],
+      ['2026-11-27 21:15','sys','Data checks','data','Seguridad Social records queried','€300 a month from a 10-hour cleaning job.','Check current income (art. 11.5)'],
+      ['2026-11-27 21:15','sys','Rules engine','system','Route assigned: Fast track','All 8 checks met, no flags, nothing missing (rule R1). Marked urgent: children under 18.','Order the work queue'],
+      ['2026-11-27 21:16','ai','AI assist','ai','Summary generated','Inputs: the 8 checks and the form. Not used: name, nationality, postcode, writing style. No flags raised.','Help the caseworker read the case'],
+      ['2026-11-30 08:05','sys','Queue','system','Case assigned to '+N.pablo,'Fast-track queue, INSS Madrid.','Distribute work']
+    ]
+  };
+}
+
+function mkD(){
+  const kids = [{band:'0-2', n:'Noa (1)'},{band:'6-17', n:'Hugo (9)'}];
+  const est = estimate({adults:2, kids, single:null, income:620});
+  return {
+    key:'D', btn:'Dani & Marta · AI flag', title:'Dani & Marta · AI flag',
+    blurb:'Unregistered couple with Noa (1), their child together, and Hugo (9), Dani\'s son in shared custody. The AI flags two details. The caseworker overrides the household flag, confirms the custody reading and approves.',
+    user:{name:N.elena, role:'Caseworker · INSS Madrid'}, now:'2026-12-11', start:'12:31', decAt:'12:47', decDate:'2026-12-11',
+    ref:'IMV-2026-0418977', name:'Dani Ortega Prieto & Marta Silva Romero', first:'Dani', dni:'•••••871-M', age:36, city:'Madrid',
+    addr:'Calle Almendros 22, 1ºA, 28038 Madrid (Vallecas)', ch:'online', chLabel:'Online · Cl@ve', rec:'2026-11-27', recT:'18:02',
+    route:'review', urgent:['2 children under 18'], mode:'case', paper:false,
+    members:[{n:'Dani Ortega Prieto',rel:'Applicant',info:'36'},{n:'Marta Silva Romero',rel:'Lives at the address',info:'33',warn:true},{n:'Noa Ortega Silva',rel:'Child of both',info:'1'},{n:'Hugo Ortega Méndez',rel:'Dani\'s son · shared custody',info:'9',warn:true}],
+    est, incomeTxt:'€620 a month (2025: €14,900)', fromTxt:'1 December 2026', fromTxtEs:'1 de diciembre de 2026',
+    checks:[
+      ck('id','Identity','Ley 19/2021, art. 21.1','ok','Dani •••••871-M and Marta •••••302-D are valid and match the application','Valid DNI, NIE or equivalent for each adult',['DNI register'],'27 Nov'),
+      ck('age','Age','art. 4.1.b, 5.2','ok','Dani 36, Marta 33','At least 23, or part of a household with children',['Civil registry'],'27 Nov'),
+      ck('res','Legal residence for at least a year','art. 10.1.a, 21.3','ok','Both registered at Calle Almendros 22, Madrid since 2021','Legal and continuous residence for the year before applying',['Padrón'],'27 Nov'),
+      ck('adults','Adults in the household','art. 6, 21.4','person','Dani and Marta share the address, but no couple registration or deed was found','Partners count as one household. With a child in common, the 2-year registration rule does not apply (art. 21.4)',['Padrón','Civil registry','Corrected by you'],'27 Nov','flag:f1'),
+      ck('kids','Children and custody','art. 13.2.e, 13.4','person','Noa (1) is the child of both. Hugo (9) is Dani\'s son, registered at this address. Shared custody, alternate weeks (ruling uploaded 27 Nov, read by the AI)','With shared custody a child counts where they are registered (art. 13.4). A person confirms the ruling',['Civil registry','Padrón','Court ruling'],'27 Nov','flag:f2'),
+      ck('inc','Income','art. 11.5, 20','ok','2025: €14,900 for the household. Now: €620 a month (Marta, part-time). Dani\'s unemployment benefit ended 31 Oct 2026','Income has dropped this year, so current income counts. Below the guaranteed income for 4 people: €1,393.84 a month',['Hacienda','Seguridad Social','SEPE'],'27 Nov'),
+      ck('assets','Savings and property','art. 11.3, Annex II','ok','Below €58,101','Below €58,101 for a household of 4',['Hacienda','Catastro'],'27 Nov'),
+      ck('auth','Authorisations and declaration','art. 5.1, 21.7','ok','Dani authorised on 27 Nov at 18:00. Marta authorised Hacienda with an SMS code on 27 Nov at 18:31','Each adult authorises the Hacienda check',['You'],'27 Nov')
+    ],
+    docs:[{t:'Custody ruling for Hugo · 14 pages',d:'Uploaded by Dani on 27 Nov. The AI read it: shared custody, alternate weeks (p. 3); no maintenance between the parents (p. 9). The original stays attached and you can open it.',ic:'scale',open:true}],
+    docsNote:'',
+    ai:{
+      summary:'Dani, Marta, Noa (1) and Hugo (9) are registered at one address in Vallecas. Household income was €14,900 in 2025 and is about €620 a month now: Marta works part-time and Dani\'s unemployment benefit ended on 31 October. Six checks are met. Two details need a person: the couple has no registration, and Hugo is in shared custody.',
+      next:'Answer the two flags below, then open the decision.', looked:LOOKED, notUsed:NOTUSED,
+      flags:[
+        {id:'f1', title:'No couple registration: assess as two households?',
+         why:'Dani and Marta share one address, but no registered couple or public deed was found. When partners are not a registered couple, the rules can treat them as two separate households. That would change who counts and the amount.',
+         ev:[['Both registered at Calle Almendros 22, 1ºA since 2021','Padrón'],['No couple registration or deed found','Civil registry'],['Noa Ortega Silva (1): parents Dani Ortega Prieto and Marta Silva Romero','Civil registry']],
+         sug:'Treat Dani and Marta as two separate households.', agree:'Agree', checkId:'adults',
+         noAgree:'Demo: agreeing would split the household in two and recalculate the amount. That path is not built here. Use Override to follow the story.',
+         auto:'Flagged your household: no couple registration was found for you and Marta, so it suggested treating you as two separate households.',
+         autoEs:'Señaló vuestro hogar: no se encontró ningún registro de pareja para ti y Marta, así que sugirió tratar los hogares por separado.',
+         presets:[
+          {id:'child', l:'Child in common', rule:'Art. 21.4 · couples with a child in common',
+           en:'you have a child together (Noa), so the rule that a couple must be registered for at least 2 years does not apply to you (Ley 19/2021, art. 21.4).',
+           es:'tenéis una hija en común (Noa), por lo que no se aplica la exigencia de llevar al menos dos años inscritos como pareja (Ley 19/2021, art. 21.4).'},
+          {id:'docs', l:'Documents show otherwise', rule:'Art. 6.1 · unidad de convivencia', en:'', es:''},
+          {id:'old', l:'Data is out of date', rule:'Art. 21.8 · the State must not ask for what it holds', en:'', es:''}]},
+        {id:'f2', title:'Check Hugo\'s custody ruling (the AI read it)',
+         why:'The AI read the 14-page ruling Dani uploaded and pulled out three facts. AI can misread legal text, so a person confirms them against the original.',
+         ev:[['Shared custody, alternate weeks (p. 3)','Court ruling'],['No maintenance between the parents (p. 9)','Court ruling'],['Hugo is registered at Dani\'s address','Padrón']],
+         sug:'Count Hugo in this household (art. 13.4: shared custody, registered here).', agree:'Confirm reading', checkId:'kids',
+         auto:'', autoEs:'',
+         presets:[
+          {id:'conf', l:'Confirmed against the ruling', rule:'Art. 13.4 · shared custody',
+           en:'Hugo counts in your household because, under shared custody, he is registered at your address (art. 13.4).',
+           es:'Hugo cuenta en vuestro hogar porque, con custodia compartida, está empadronado en vuestro domicilio (art. 13.4).'},
+          {id:'other', l:'The ruling says something else', rule:'Art. 13.4 · shared custody', en:'', es:''}]}
+      ]
+    },
+    data:[['Household income 2025: €14,900','Hacienda (AEAT) · checked 27 Nov'],['Income now: €620 a month (Marta, part-time)','Seguridad Social records · confirmed by you'],['Dani: unemployment benefit ended 31 Oct 2026','SEPE · checked 27 Nov'],['You, Marta, Noa and Hugo at your Madrid address','Padrón via INE · checked 27 Nov'],['Noa is your and Marta\'s child','Civil registry · checked 27 Nov'],['Hugo: shared custody, alternate weeks, no maintenance','Court ruling you uploaded · 27 Nov'],['Marta is your partner (not registered)','Corrected by you · 27 Nov'],['Savings and property below €58,101','Hacienda and Catastro · checked 27 Nov']],
+    dataEs:[['Ingresos del hogar en 2025: 14.900 €','Hacienda (AEAT) · comprobado el 27 nov'],['Ingresos actuales: 620 € al mes (Marta, a tiempo parcial)','Registros de la Seguridad Social · confirmado por ti'],['Dani: la prestación por desempleo terminó el 31 oct 2026','SEPE · comprobado el 27 nov'],['Tú, Marta, Noa y Hugo en vuestro domicilio de Madrid','Padrón (INE) · comprobado el 27 nov'],['Noa es hija tuya y de Marta','Registro Civil · comprobado el 27 nov'],['Hugo: custodia compartida, semanas alternas, sin pensión','Sentencia que subiste · 27 nov'],['Marta es tu pareja (sin inscribir)','Corregido por ti · 27 nov'],['Ahorros y bienes por debajo de 58.101 €','Hacienda y Catastro · comprobado el 27 nov']],
+    rules:'Ley 19/2021 del Ingreso Mínimo Vital: art. 6 (household), art. 10 (requirements), art. 11 (income and asset limits), art. 13 (amount; 13.4 shared custody), art. 14 (start date), art. 21.4 (couples with a child together are exempt from the 2-year registration rule). Child supplement, 2026 amounts.',
+    rulesEs:'Ley 19/2021 del Ingreso Mínimo Vital: art. 6 (unidad de convivencia), art. 10 (requisitos), art. 11 (límites de ingresos y patrimonio), art. 13 (cuantía; 13.4 custodia compartida), art. 14 (fecha de efectos), art. 21.4 (las parejas con hijos en común quedan exentas de la antelación de dos años en la inscripción). Complemento de infancia, importes de 2026.',
+    audit0:[
+      ['2026-11-27 18:00','sys','Application service','system','Authorisations recorded','Dani authorised the Hacienda, SEPE and civil registry checks (art. 21.7).','Obtain the legal basis for the data checks'],
+      ['2026-11-27 18:02','sys','Application service','system','Application received','Online, signed in with Cl@ve. Household: 2 adults, 2 children. Custody ruling for Hugo uploaded.','Process the application'],
+      ['2026-11-27 18:31','sys','Application service','system','Authorisation recorded for Marta','Marta confirmed with a code sent by SMS (no link). Needed because each adult authorises the Hacienda check (art. 21.7).','Obtain the legal basis for the data checks'],
+      ['2026-11-27 18:32','sys','Data checks','data','Hacienda (AEAT) queried','Household income 2025: €14,900. Assets below the limit.','Check the income and asset requirements (art. 11, 21.7)'],
+      ['2026-11-27 18:32','sys','Data checks','data','Padrón (INE) queried','Four people registered at Calle Almendros 22, 1ºA.','Check household and residence (art. 6, 10.1.a, 21.4)'],
+      ['2026-11-27 18:32','sys','Data checks','data','Civil registry queried','Noa is the child of Dani and Marta. Hugo is Dani\'s son. No couple registration found.','Check family ties (art. 21.4)'],
+      ['2026-11-27 18:33','sys','Data checks','data','SEPE and Seguridad Social queried','Dani\'s unemployment benefit ended 31 Oct 2026. Marta earns €620 a month, part-time.','Check current income (art. 11.5)'],
+      ['2026-11-27 18:34','ai','AI assist','ai','Document read: custody ruling (14 pages)','Extracted: shared custody, alternate weeks (p. 3); no maintenance (p. 9). Original kept. A person must confirm it.','Help the caseworker read long documents'],
+      ['2026-11-27 18:35','sys','Rules engine','system','Route assigned: Needs review','2 items need a person: partners without registration (R4) and shared custody (R5). Marked urgent: children under 18.','Order the work queue'],
+      ['2026-11-27 18:35','ai','AI assist','ai','Summary generated · 2 flags raised','F1 household, F2 custody reading. No score. Every fact is shown with its source.','Help the caseworker read the case'],
+      ['2026-12-01 08:12','sys','Queue','system','Case assigned to '+N.elena,'Review queue, INSS Madrid.','Distribute work']
+    ]
+  };
+}
+</script>
+<script>
+function mkR(){
+  const est = estimate({adults:1, kids:[], single:null, income:0});
+  return {
+    key:'R', btn:'Rosa · in person', title:'Rosa · in person',
+    blurb:'Rosa (58) has no digital ID and applied in person at a CAISS office, with an agent using this same system. She has no income. One check needs a document, so the caseworker asks for it with a deadline.',
+    user:{name:N.pablo, role:'Caseworker · INSS Madrid'}, now:'2026-12-03', start:'10:02', decAt:'16:05', decDate:'2026-12-07',
+    ref:'IMV-2026-0419102', name:'Rosa Martín Gil', first:'Rosa', dni:'•••••563-T', age:58, city:'Alcalá de Henares',
+    addr:'Calle Mayor 9, 2ºC, 28801 Alcalá de Henares (Madrid)', ch:'person', chLabel:'In person · CAISS Alcalá de Henares', rec:'2026-11-30', recT:'11:34',
+    route:'review', urgent:['No income'], mode:'case', paper:true,
+    members:[{n:'Rosa Martín Gil',rel:'Applicant · lives alone',info:'58'}],
+    est, incomeTxt:'€0 a month (2025: €4,200)', fromTxt:'1 December 2026', fromTxtEs:'1 de diciembre de 2026',
+    checks:[
+      ck('id','Identity','Ley 19/2021, art. 21.1','ok','DNI •••••563-T shown at the desk and scanned by '+N.carmen+'. Matches the DNI register','Valid DNI, NIE or equivalent',['DNI register','Paper form'],'30 Nov'),
+      ck('age','Age','art. 4.1.b, 5.2','ok','58 years old','At least 23',['Civil registry'],'30 Nov'),
+      ck('res','Legal residence for at least a year','art. 10.1.a, 21.3','ok','Registered in Alcalá de Henares since 2011','Legal and continuous residence for the year before applying',['Padrón'],'30 Nov'),
+      ck('adults','Adults in the household','art. 6, 21.3, 21.4','person','Rosa says she lives alone at Calle Mayor 9 (since 12 Oct). The padrón still shows Calle Cervantes 3, 1ºB, and nobody registered at Calle Mayor 9','We need to see who is registered at the address she lives at now',['Padrón','Paper form'],'30 Nov','ask'),
+      ck('kids','Children and custody','art. 13.4','ok','No children in the household','No children declared; none found',['Civil registry'],'30 Nov'),
+      ck('inc','Income','art. 11.5, 20','ok','2025: €4,200 (hotel cleaning). Now: €0. The job ended on 30 Sep 2026. No unemployment benefit on record','Income has dropped, so current income counts. Below €733.60 a month',['Hacienda','Seguridad Social','SEPE'],'30 Nov'),
+      ck('assets','Savings and property','art. 11.3, Annex II','ok','Below €26,410','Below €26,410 for one adult',['Hacienda','Catastro'],'30 Nov'),
+      ck('auth','Authorisations and declaration','art. 5.1, 21.7','ok','Signed on paper at CAISS Alcalá on 30 Nov at 11:32. Scan attached','Each adult authorises the Hacienda check',['Paper form'],'30 Nov')
+    ],
+    docs:[{t:'Application form signed at CAISS Alcalá · 3 pages',d:'Entered with '+N.carmen+' at the desk on 30 Nov. Paper authorisations scanned and attached.',ic:'doc'}],
+    docsNote:'',
+    ai:{
+      summary:'Rosa lives alone and has had no income since her cleaning job ended on 30 September. She applied in person at CAISS Alcalá with '+N.carmen+'\'s help. Seven checks are met. One thing is open: the padrón still shows her previous address, so we cannot see who is registered at the one she lives at now.',
+      next:'Suggested next step: ask for a current padrón certificate for Calle Mayor 9. Nothing else is missing.', looked:LOOKED, notUsed:NOTUSED, flags:[]
+    },
+    reply:{what:'Padrón certificate for Calle Mayor 9 · received Mon 7 Dec at CAISS Alcalá', when:'2026-12-07', time:'12:40',
+      val:'Certificate handed in at CAISS Alcalá on 7 Dec and scanned by '+N.carmen+'. Rosa is the only person registered at Calle Mayor 9 (since 12 Oct 2026)'},
+    data:[['Income 2025: €4,200','Hacienda (AEAT) · checked 30 Nov'],['Income now: €0 (job ended 30 Sep 2026)','Seguridad Social records · checked 30 Nov'],['No unemployment benefit','SEPE · checked 30 Nov'],['Registered in Alcalá de Henares since 2011','Padrón via INE · checked 30 Nov'],['You live alone at Calle Mayor 9, 2ºC','Padrón certificate you handed in · 7 Dec'],['Savings and property below €26,410','Hacienda and Catastro · checked 30 Nov']],
+    dataEs:[['Ingresos 2025: 4.200 €','Hacienda (AEAT) · comprobado el 30 nov'],['Ingresos actuales: 0 € (el trabajo terminó el 30 sep 2026)','Registros de la Seguridad Social · comprobado el 30 nov'],['Sin prestación por desempleo','SEPE · comprobado el 30 nov'],['Empadronada en Alcalá de Henares desde 2011','Padrón (INE) · comprobado el 30 nov'],['Vives sola en la calle Mayor 9, 2ºC','Certificado de empadronamiento que entregaste · 7 dic'],['Ahorros y bienes por debajo de 26.410 €','Hacienda y Catastro · comprobado el 30 nov']],
+    rules:'Ley 19/2021 del Ingreso Mínimo Vital: art. 10 (requirements), art. 11.5 (income: current year, because yours has dropped), art. 13.2 (amount), art. 14.1 (start date).',
+    rulesEs:'Ley 19/2021 del Ingreso Mínimo Vital: art. 10 (requisitos), art. 11.5 (ingresos: año en curso, porque los tuyos han bajado), art. 13.2 (cuantía), art. 14.1 (fecha de efectos).',
+    askCh:{post:true, sms:true, app:false, email:false, caiss:true}, askDefault:['padron'],
+    audit0:[
+      ['2026-11-30 11:21','hum',N.carmen+' · CAISS Alcalá','access','Application started in person','Rosa has no digital ID. '+N.carmen+' entered the application with her at the desk, in this same system.','Help the citizen apply'],
+      ['2026-11-30 11:32','sys','Application service','system','Authorisations recorded','Signed on paper at the desk and scanned (art. 21.7). The padrón needs none (art. 21.4).','Obtain the legal basis for the data checks'],
+      ['2026-11-30 11:34','sys','Application service','system','Application received','Channel: in person, CAISS Alcalá de Henares. Household: 1 adult.','Process the application'],
+      ['2026-11-30 11:34','sys','Data checks','data','Hacienda (AEAT) queried','Income 2025: €4,200. Assets below the limit.','Check the income and asset requirements (art. 11, 21.7)'],
+      ['2026-11-30 11:35','sys','Data checks','data','Padrón (INE) queried','Registered at Calle Cervantes 3, 1ºB since 2011. Nobody registered at Calle Mayor 9. Does not match the declared address.','Check household and residence (art. 6, 10.1.a, 21.4)'],
+      ['2026-11-30 11:35','sys','Data checks','data','SEPE and Seguridad Social queried','No unemployment benefit. Job ended 30 Sep 2026, no income now.','Check current income (art. 11.5)'],
+      ['2026-11-30 11:36','sys','Rules engine','system','Route assigned: Needs review','1 check needs a person (R4: address does not match the padrón). Marked urgent: no income.','Order the work queue'],
+      ['2026-11-30 11:36','ai','AI assist','ai','Summary generated','No flags. Suggested next step: ask for a padrón certificate. Not used: name, nationality, postcode, writing style.','Help the caseworker read the case'],
+      ['2026-12-01 08:10','sys','Queue','system','Case assigned to '+N.pablo,'Review queue, INSS Madrid.','Distribute work']
+    ]
+  };
+}
+
+function mkJ(){
+  const est = estimate({adults:1, kids:[], single:null, income:640});
+  const base = [
+    ck('id','Identity','Ley 19/2021, art. 21.1','ok','DNI •••••448-B is valid and matches the application','Valid DNI, NIE or equivalent',['DNI register'],'2 Nov'),
+    ck('age','Age and independent living','art. 4.1.b, 10.2, 21.5','ok','26 years old. Registered at Calle Oca 31, Madrid, on his own since 2023 (more than 2 years)','At least 23 and, under 30, two years living independently',['Civil registry','Padrón'],'2 Nov'),
+    ck('res','Legal residence for at least a year','art. 10.1.a, 21.3','ok','Registered in Madrid since 2023','Legal and continuous residence for the year before applying',['Padrón'],'2 Nov'),
+    ck('adults','Adults in the household','art. 6','ok','Javier is the only person registered at Calle Oca 31, 4ºD','One household per address',['Padrón'],'2 Nov'),
+    ck('kids','Children and custody','art. 13.4','ok','No children in the household','No children declared; none found',['Civil registry'],'2 Nov')
+  ];
+  return {
+    key:'J', btn:'Javier · appeal', title:'Javier · appeal',
+    blurb:'Javier (26, delivery rider) was refused on 2025 income. His 4,312-word AI-written appeal is reviewed by a different caseworker. The AI summarises it, the data is re-checked, and the refusal is overturned.',
+    user:{name:N.elena, role:'Caseworker · INSS Madrid'}, now:'2026-12-03', start:'15:09', decAt:'15:32', decDate:'2026-12-03',
+    ref:'IMV-2026-0417455', refA:'IMV-2026-0417455-R1', name:'Javier Campos León', first:'Javier', dni:'•••••448-B', age:26, city:'Madrid',
+    addr:'Calle Oca 31, 4ºD, 28025 Madrid (Carabanchel)', ch:'online', chLabel:'Online · Cl@ve', rec:'2026-11-02', recT:'20:41',
+    route:'appeal', urgent:[], mode:'appeal', paper:false,
+    first_by:N.pablo, firstAt:'Fri 20 Nov 2026 · 13:05', appealAt:'Mon 30 Nov 2026 · 23:12', appealRec:'2026-11-30', origDate:'2026-11-20',
+    members:[{n:'Javier Campos León',rel:'Applicant · lives alone',info:'26'}],
+    est, incomeTxt:'€640 a month (2025: €16,680)', fromTxt:'1 December 2026', fromTxtEs:'1 de diciembre de 2026',
+    checks0:[...base,
+      ck('inc','Income','art. 11.2, 20','fail','2025: €16,680 (€1,390 a month). Current-year income was not used: the application did not say it had dropped','Below €733.60 a month for one adult',['Hacienda'],'2 Nov'),
+      ck('assets','Savings and property','art. 11.3, Annex II','ok','Below €26,410','Below €26,410 for one adult',['Hacienda','Catastro'],'2 Nov'),
+      ck('auth','Authorisations and declaration','art. 5.1, 21.7','ok','Javier authorised Hacienda, SEPE and the civil registry on 2 Nov at 20:38','Each adult authorises the Hacienda check',['You'],'2 Nov')],
+    checks:[...base.map(x=>({...x, when:'3 Dec'})),
+      ck('inc','Income','art. 11.2, 11.5, 20','ok','Now: €640 a month, average of Aug–Oct 2026 (3 payslips match the records). Delivery platform cut his hours from March 2026. 2025 was €16,680 (€1,390 a month)','Income has dropped, so current income counts. Below €733.60 a month for one adult',['Seguridad Social','Hacienda','Documents sent'],'3 Dec',null),
+      ck('assets','Savings and property','art. 11.3, Annex II','ok','Below €26,410','Below €26,410 for one adult',['Hacienda','Catastro'],'3 Dec'),
+      ck('auth','Authorisations and declaration','art. 5.1, 21.7','ok','Authorisations of 2 Nov still valid for the review','Each adult authorises the Hacienda check',['You'],'3 Dec')],
+    changed:['inc'],
+    docs:[{t:'Appeal text · 4,312 words',d:'Filed online on 30 Nov at 23:12. Written with an AI tool. The AI summarised it; the full text stays attached and you can read it.',ic:'doc',open:true},{t:'Payslips Aug–Oct 2026 and a shift report',d:'3 payslips and a report from the delivery platform. The payslips match Seguridad Social records.',ic:'doc'}],
+    docsNote:'',
+    appeal:{
+      points:['He disputes the refusal of 20 November, which used his 2025 income (€16,680).','His income fell from March 2026 when the delivery platform cut his hours. He says he now earns about €640 a month.','He asks for the current year to be used (art. 11.5) and for payment from 1 December.','He attaches three payslips (Aug–Oct 2026) and a shift report from the platform.','The remaining text, about 3,900 words, repeats these points or cites rules that do not apply to his case.'],
+      cites:[['Ley 19/2021, art. 11.5 (income of the current year)',true,'Exists and is relevant: current-year income can be used when it has dropped.'],['Ley 19/2021, art. 47.3',false,'Could not be matched to any article in the consolidated BOE text. Ignored.'],['Sentencia del Tribunal Supremo 1234/2019',false,'Could not be found in the case-law database. Ignored.'],['Ley 39/2015, art. 35 (reasons for decisions)',true,'Exists. The first letter gave a ground and a rule, so it does not change the outcome.']],
+      excerpt:'<p>Honourable Sir or Madam, I hereby respectfully submit this comprehensive and duly substantiated request for administrative reconsideration of the aforementioned resolution, pursuant to the applicable provisions of the legal framework governing the Ingreso Mínimo Vital, including but not limited to Article 47.3 of Ley 19/2021 and the settled jurisprudence reflected in STS 1234/2019.</p><p>It is, furthermore, important to emphasise that the principle of proportionality, which permeates the entirety of our administrative legal order, demands that the contested resolution be examined in light of the material economic reality of the applicant, rather than a purely formalistic reading of historical fiscal data.</p><p>In this regard, as a delivery rider, my working hours were reduced substantially from March 2026 onwards, a circumstance that fundamentally alters the economic reality upon which the contested resolution was based. I currently receive approximately €640 per month, as evidenced by the three payslips attached…</p>'
+    },
+    orig:{ground:'Income above the limit', rule:'Ley 19/2021, art. 11.2 and 13.2', reason:'Your income in 2025 (€16,680, or €1,390 a month) is above the guaranteed income for one adult (€733.60 a month).'},
+    ai:{summary:'', next:'', looked:LOOKED, notUsed:NOTUSED, flags:[]},
+    data:[['Income 2025: €16,680 (€1,390 a month)','Hacienda (AEAT) · checked 2 Nov'],['Income now: €640 a month (average Aug–Oct 2026)','Seguridad Social records · checked 3 Dec'],['Payslips Aug–Oct 2026 and shift report','Documents you sent · 30 Nov'],['You live alone at Calle Oca 31, Madrid, since 2023','Padrón via INE · checked 3 Dec'],['Savings and property below €26,410','Hacienda and Catastro · checked 3 Dec']],
+    dataEs:[['Ingresos 2025: 16.680 € (1.390 € al mes)','Hacienda (AEAT) · comprobado el 2 nov'],['Ingresos actuales: 640 € al mes (media ago–oct 2026)','Registros de la Seguridad Social · comprobado el 3 dic'],['Nóminas de ago–oct 2026 e informe de turnos','Documentos que enviaste · 30 nov'],['Vives solo en la calle Oca 31, Madrid, desde 2023','Padrón (INE) · comprobado el 3 dic'],['Ahorros y bienes por debajo de 26.410 €','Hacienda y Catastro · comprobado el 3 dic']],
+    rules:'Ley 19/2021 del Ingreso Mínimo Vital: art. 11.2 and 11.5 (income: previous year, or the current year when it has dropped), art. 13.2 (amount), art. 14.1 (start date). Review of the decision of 20 Nov 2026 (reclamación previa, Ley 36/2011, art. 71).',
+    rulesEs:'Ley 19/2021 del Ingreso Mínimo Vital: art. 11.2 y 11.5 (ingresos: año anterior, o el año en curso cuando han bajado), art. 13.2 (cuantía), art. 14.1 (fecha de efectos). Revisión de la decisión del 20 nov 2026 (reclamación previa, Ley 36/2011, art. 71).',
+    audit0:[
+      ['2026-11-02 20:41','sys','Application service','system','Application received','Online, signed in with Cl@ve. Household: 1 adult.','Process the application'],
+      ['2026-11-02 20:42','sys','Data checks','data','Hacienda (AEAT), padrón and civil registry queried','Income 2025: €16,680. Registered alone at Calle Oca 31 since 2023.','Check the requirements (art. 10, 11, 21)'],
+      ['2026-11-02 20:43','sys','Rules engine','system','Route assigned: Needs review','Income above the limit. Only a person can refuse (R6).','Order the work queue'],
+      ['2026-11-20 13:05','hum',N.pablo,'human','Decision: refused','Ground: income above the limit (art. 11.2, 13.2). Reason and rule sent to the citizen in a letter.','Decide the application'],
+      ['2026-11-30 23:12','sys','Application service','system','Appeal received (-R1)','Online, 4,312 words, 3 attachments. Filed on day 6 of 30 working days.','Process the request for review'],
+      ['2026-11-30 23:13','ai','AI assist','ai','Appeal text summarised · citations checked','5-point summary. 4 legal citations checked: 2 matched, 2 not found. Length, style and AI use are not used as signals.','Help the reviewer read a long text'],
+      ['2026-12-01 08:20','sys','Queue','system','Appeal assigned to '+N.elena,'Conflict check passed: not the original decision-maker ('+N.pablo+'), no earlier actions in this case.','Make sure a different person reviews it']
+    ]
+  };
+}
+const mkCases = () => ({L:mkL(), D:mkD(), R:mkR(), J:mkJ()});
+let CASES = mkCases();
+</script>
+<script>
+/* =====================================================================
+   QUEUE (the four demo cases plus invented neighbours), APPEALS, ASK ITEMS, REFUSAL GROUNDS
+   ===================================================================== */
+const QROWS = () => [
+  {id:'L', key:'L', name:'Lucía Fernández Ruiz', hh:'1 adult · 2 children', route:'fast', urgent:['2 children'], why:'All 8 checks met · no flags', ch:'online', rec:'2026-11-27', closed:'2026-12-02', to:N.pablo},
+  {id:'D', key:'D', name:'Dani Ortega & Marta Silva', hh:'2 adults · 2 children', route:'review', urgent:['2 children'], why:'2 AI flags: household and custody reading', ch:'online', rec:'2026-11-27', closed:'2026-12-11', to:N.elena, flags:2},
+  {id:'R', key:'R', name:'Rosa Martín Gil', hh:'1 adult', route:'review', urgent:['No income'], why:'1 check needs a document · no income', ch:'person', rec:'2026-11-30', closed:'2026-12-07', to:N.pablo},
+  {id:'F1', name:'Carmen Ibarra Soto', hh:'1 adult · 1 child', route:'fast', urgent:['1 child'], why:'All 8 checks met · no flags', ch:'online', rec:'2026-11-30', closed:'2026-12-03', to:'Ana Ruiz'},
+  {id:'F2', name:'Ahmed Benali Haddou', hh:'2 adults · 3 children', route:'review', urgent:['3 children'], why:'Waiting for a birth certificate issued abroad', ch:'phone', rec:'2026-11-23', closed:'2026-12-20', to:N.pablo, hold:'2026-11-26', holdTo:'Mon 14 Dec'},
+  {id:'F3', name:'Tomás Reyes Vidal', hh:'1 adult', route:'fraud', urgent:[], why:'Same IBAN appears in 2 other open applications from different households', ch:'online', rec:'2026-11-24', closed:'2026-12-21', to:'Luis Prieto (fraud desk)', flags:1},
+  {id:'F4', name:'Irene Sanz Moya', hh:'1 adult · 3 children', route:'review', urgent:['3 children','No income'], why:'Unemployment benefit ended 31 Oct · a person checks the end date', ch:'online', rec:'2026-12-01', closed:'2026-12-18', to:'Unassigned'},
+  {id:'F5', name:'Luis Herrero Gallego', hh:'1 adult', route:'fast', urgent:[], why:'All 8 checks met · no flags', ch:'online', rec:'2026-12-01', closed:'2026-12-04', to:'Ana Ruiz'},
+  {id:'F6', name:'Pilar Ortiz Lara', hh:'2 adults · 1 child', route:'review', urgent:['1 child'], why:'1 AI flag: custody ruling to confirm', ch:'online', rec:'2026-11-27', closed:'2026-12-14', to:'Unassigned', flags:1},
+  {id:'F7', name:'Mateo Gil Navarro', hh:'1 adult', route:'fast', urgent:[], why:'All 8 checks met · no flags', ch:'online', rec:'2026-12-10', closed:'2026-12-17', to:N.elena},
+  {id:'F8', name:'Sofía Vega Pardo', hh:'2 adults · 2 children', route:'fast', urgent:['2 children'], why:'All 8 checks met · no flags', ch:'online', rec:'2026-12-08', closed:'2026-12-16', to:N.elena}
+];
+const AROWS = () => [
+  {id:'J', key:'J', name:'Javier Campos León', ref:'IMV-2026-0417455-R1', orig:'Refused Fri 20 Nov · income above the limit', by:N.pablo, rec:'2026-11-30', closed:'2026-12-03', to:N.elena, why:'4,312-word appeal · AI summary and citation check ready'},
+  {id:'A2', name:'Natalia Cruz Rey', ref:'IMV-2026-0415220-R1', orig:'Refused Thu 12 Nov · household', by:'Luis Prieto', rec:'2026-11-26', closed:'2026-12-24', to:'Ana Ruiz', why:'Short appeal · new padrón certificate attached'},
+  {id:'A3', name:'Óscar Lozano Prats', ref:'IMV-2026-0414871-R1', orig:'Refused Mon 16 Nov · assets', by:'Ana Ruiz', rec:'2026-12-02', closed:'2026-12-22', to:'Unassigned', why:'Reviewer must not be Ana Ruiz'}
+];
+const TARGET = {fast:7, review:14, fraud:30, appeal:30};
+const ASKABLE = [
+  {id:'padron', t:'Current padrón certificate for the new address', es:'Certificado de empadronamiento actual del nuevo domicilio', why:'The padrón still shows the previous address, so we cannot see who is registered at the new one.', whyEs:'El padrón todavía muestra el domicilio anterior, así que no podemos ver quién está empadronado en el nuevo.', rule:'Ley 19/2021, art. 21.3 and 21.4', where:'Town hall (Ayuntamiento) or any CAISS office', whereEs:'Ayuntamiento o cualquier oficina CAISS'},
+  {id:'bank', t:'Bank certificate showing you as account holder', es:'Certificado bancario que te acredite como titular', why:'The payment can only go to an account in your name.', whyEs:'El pago solo puede ingresarse en una cuenta a tu nombre.', rule:'Payment rules (not a Ley 19/2021 requirement)', where:'Your bank, branch or app', whereEs:'Tu banco, sucursal o app'},
+  {id:'ruling', t:'Court ruling on custody', es:'Sentencia de custodia', why:'We need it to see which household a child counts in.', whyEs:'La necesitamos para saber en qué hogar cuenta el menor.', rule:'Ley 19/2021, art. 13.4', where:'Your lawyer or the court', whereEs:'Tu abogado o el juzgado'},
+  {id:'permit', t:'Residence permit (only if it is not in the register)', es:'Permiso de residencia (solo si no consta en el registro)', why:'The Registro Central de Extranjeros has no valid entry.', whyEs:'El Registro Central de Extranjeros no tiene una inscripción válida.', rule:'Ley 19/2021, art. 21.2', where:'Oficina de Extranjería', whereEs:'Oficina de Extranjería'},
+  {id:'social', t:'Social services certificate', es:'Certificado de servicios sociales', why:'The situation described needs a certificate from social services.', whyEs:'La situación descrita requiere un certificado de servicios sociales.', rule:'Ley 19/2021, art. 21.9', where:'Your municipal social services', whereEs:'Tus servicios sociales municipales'}
+];
+const GROUNDS = [
+  {id:'income', t:'Income above the limit', es:'Ingresos por encima del límite', rule:'Ley 19/2021, art. 11.2 and 13.2', ruleEs:'Ley 19/2021, art. 11.2 y 13.2'},
+  {id:'assets', t:'Savings or property above the limit', es:'Ahorros o bienes por encima del límite', rule:'Ley 19/2021, art. 11.3 and Annex II', ruleEs:'Ley 19/2021, art. 11.3 y Anexo II'},
+  {id:'household', t:'The household does not meet the requirements', es:'El hogar no cumple los requisitos', rule:'Ley 19/2021, art. 6 and 21.4', ruleEs:'Ley 19/2021, art. 6 y 21.4'},
+  {id:'residence', t:'Legal residence of at least one year not shown', es:'No se acredita un año de residencia legal', rule:'Ley 19/2021, art. 10.1.a and 21.3', ruleEs:'Ley 19/2021, art. 10.1.a y 21.3'},
+  {id:'age', t:'Age or independent-living requirement not met', es:'No se cumple el requisito de edad o vida independiente', rule:'Ley 19/2021, art. 4.1.b, 5.2 and 10.2', ruleEs:'Ley 19/2021, art. 4.1.b, 5.2 y 10.2'},
+  {id:'documents', t:'Requested documents not provided by the deadline', es:'No se aportó la documentación requerida en plazo', rule:'Ley 39/2015, art. 68 and Ley 19/2021, art. 28.4', ruleEs:'Ley 39/2015, art. 68 y Ley 19/2021, art. 28.4'},
+  {id:'other', t:'Another ground (write the rule yourself)', es:'Otro motivo (escribe la norma)', rule:'', ruleEs:''}
+];
+const grd = id => GROUNDS.find(g=>g.id===id);
+
+/* =====================================================================
+   LETTER GENERATOR · six required parts (result, amount, rule, data, who decided, how to challenge)
+   ===================================================================== */
+const LT = {
+  en:{h1:'Decision on your Ingreso Mínimo Vital application', h1a:'Result of your request for review', dear:n=>`Dear ${n},`,
+      res:'The result', amt:'The amount', rule:'The rule applied', data:'The data used', who:'Who decided', ch:'If you disagree', help:'Need help?',
+      ok:'We have approved your application.', no:'We have not been able to approve your application.',
+      ovr:'We reviewed your request and changed the first decision. Your application is now approved.', upl:'We reviewed your request. The first decision stays the same.',
+      pay:(t,f)=>`You will receive <b>${t}</b> a month, paid from ${f}.`, nopay:'No payment for now. You can apply again at any time if your situation changes.',
+      g:'Guaranteed income for your household', inc:'Minus your income now', sup:'Plus child supplement', ground:'Ground', why:'In plain words',
+      aiLine:'A computer helped check your data and write this letter. A person made the decision.', aiLineOff:'A computer helped check your data. A person made the decision and wrote the reasons.',
+      chA:(d,ok)=>`You can ask for a review within 30 working days, until ${d}, online, by phone (020) or in person. A different caseworker will look at your case again. It is free and you do not need a lawyer.${ok?' Your payment continues meanwhile.':''}`,
+      chB:'If you still disagree, you can take the decision to the social court (Juzgado de lo Social). Call 020 and we will explain how and by when.',
+      chg:'Tell us within 30 days if something changes, for example a new job, a move, or someone moving in or out (Ley 19/2021, art. 36).',
+      help1:'Not sure what this means? Call 020 (free), ask us to call you back, or visit your CAISS office.', post:'Sent by post. We also sent you a text message, without links.',
+      proto:'Prototype letter · invented data · not an official document', note:'Note from the caseworker'},
+  es:{h1:'Resolución de tu solicitud del Ingreso Mínimo Vital', h1a:'Resultado de tu solicitud de revisión', dear:n=>`Hola, ${n}:`,
+      res:'El resultado', amt:'La cuantía', rule:'La norma aplicada', data:'Los datos utilizados', who:'Quién ha decidido', ch:'Si no estás de acuerdo', help:'¿Necesitas ayuda?',
+      ok:'Hemos aprobado tu solicitud.', no:'No hemos podido aprobar tu solicitud.',
+      ovr:'Hemos revisado tu solicitud y hemos cambiado la primera decisión. Tu solicitud queda aprobada.', upl:'Hemos revisado tu solicitud. La primera decisión se mantiene.',
+      pay:(t,f)=>`Recibirás <b>${t}</b> al mes, desde el ${f}.`, nopay:'Sin pago por ahora. Puedes volver a solicitarlo cuando tu situación cambie.',
+      g:'Renta garantizada de tu hogar', inc:'Menos tus ingresos actuales', sup:'Más complemento de infancia', ground:'Motivo', why:'Explicado con claridad',
+      aiLine:'Un ordenador ha ayudado a comprobar tus datos y a redactar esta carta. La decisión la ha tomado una persona.', aiLineOff:'Un ordenador ha ayudado a comprobar tus datos. La decisión y los motivos los ha escrito una persona.',
+      chA:(d,ok)=>`Puedes pedir una revisión en 30 días hábiles, hasta el ${d}, en línea, por teléfono (020) o en persona. Otra persona tramitadora volverá a mirar tu caso. Es gratis y no necesitas abogado.${ok?' Tu pago continúa mientras tanto.':''}`,
+      chB:'Si sigues sin estar de acuerdo, puedes llevar la decisión al Juzgado de lo Social. Llama al 020 y te explicaremos cómo y en qué plazo.',
+      chg:'Avísanos en 30 días si algo cambia, por ejemplo un empleo nuevo, una mudanza o alguien que se va o llega a casa (Ley 19/2021, art. 36).',
+      help1:'¿No tienes claro qué significa? Llama al 020 (gratis), pide que te llamemos o acude a tu oficina CAISS.', post:'Enviada por correo postal. También te hemos enviado un SMS, sin enlaces.',
+      proto:'Carta de prototipo · datos inventados · no es un documento oficial', note:'Nota de la persona tramitadora'}
+};
+function reviewBy(c){ return addWork(D(c.decDate), 30); }
+function whoLines(lang){
+  const c = C(), es = lang==='es', nm = c.user.name, dt = D(c.decDate);
+  const when = es ? fdnEs(dt) : fdn(dt), role = es ? 'persona tramitadora' : 'caseworker';
+  if (c.key==='L') return es
+    ? [['Comprobaciones automáticas','Se cumplen todos los requisitos según los datos oficiales. Sin avisos.'],['Decidido por',`${nm}, ${role}, INSS Madrid · ${when}`]]
+    : [['Automatic checks','All requirements met against official data. No flags.'],['Decided by',`${nm}, ${role}, INSS Madrid · ${when}`]];
+  if (c.key==='D'){
+    const f1 = S.flags.f1 || {}, f2 = S.flags.f2 || {};
+    const r1 = es ? (f1.reason&&f1.reason.es||f1.reason&&f1.reason.en||'') : (f1.reason&&f1.reason.en||''), r2x = es ? (f2.reason&&f2.reason.es||f2.reason&&f2.reason.en||'') : (f2.reason&&f2.reason.en||'');
+    const fl = c.ai.flags[0];
+    return es
+      ? [['Comprobación automática', fl.autoEs],['Revisado por una persona',`${nm}, ${role}, INSS Madrid, no siguió esa sugerencia: ${r1} ${r2x}`.trim()],['Decidido por',`${nm} · ${when}`]]
+      : [['Automatic check', fl.auto],['Reviewed by a person',`${nm}, ${role}, INSS Madrid, did not follow that suggestion: ${r1} ${r2x}`.trim()],['Decided by',`${nm} · ${when}`]];
+  }
+  if (c.key==='R') return es
+    ? [['Comprobaciones automáticas','Un requisito necesitaba un documento (el certificado de empadronamiento). El resto se cumple según los datos oficiales.'],['Decidido por',`${nm}, ${role}, INSS Madrid · ${when}`]]
+    : [['Automatic checks','One requirement needed a document (the padrón certificate). Everything else was met against official data.'],['Decided by',`${nm}, ${role}, INSS Madrid · ${when}`]];
+  return es
+    ? [['Primera decisión',`${c.first_by}, 20 nov 2026`],['Revisada por una persona distinta',`${nm}, ${role}, INSS Madrid · ${when}`],['Ayuda automática','Un ordenador resumió tu texto y volvió a comprobar los datos. No decidió.']]
+    : [['First decision',`${c.first_by}, 20 Nov 2026`],['Reviewed by a different person',`${nm}, ${role}, INSS Madrid · ${when}`],['Automatic help','A computer summarised your text and re-ran the data checks. It did not decide.']];
+}
+function letterHTML(lang){
+  const c = C(), d = S.dec, t = LT[lang], es = lang==='es', e = c.est;
+  const appeal = c.mode==='appeal', ok = d.type==='approve';
+  const dt = D(c.decDate), g = grd(d.ground);
+  const money = es ? eurEs : eur;
+  const head = appeal ? t.h1a : t.h1;
+  const resTxt = appeal ? (ok ? t.ovr : t.upl) : (ok ? t.ok : t.no);
+  let amt = '';
+  if (ok){
+    amt = `<p>${t.pay(money(e.total), es?c.fromTxtEs:c.fromTxt)}</p><ul><li>${t.g}: ${money(e.guaranteed)}</li><li>${t.inc}: ${money(e.income)}</li>${e.supp?`<li>${t.sup}: ${money(e.supp)} (${e.kids.map(k=>k.n).join(', ')})</li>`:''}</ul>`;
+  } else amt = `<p>${t.nopay}</p>`;
+  let rule = '';
+  if (ok) rule = `<p>${es?c.rulesEs:c.rules}</p>`;
+  else rule = `<p>${t.ground}: ${g?esc(es?g.es:g.t):''}. ${esc(g?(g.id==='other'?d.ruleOther:(es?g.ruleEs:g.rule)):'')}</p><p>${t.why}: ${esc(d.reason||'…')}</p>`;
+  const data = (es?c.dataEs:c.data).map(x=>`<li>${esc(x[0])} <span style="color:#7a7173">— ${esc(x[1])}</span></li>`).join('');
+  const who = whoLines(lang).map(x=>`<li><b>${esc(x[0])}:</b> ${esc(x[1])}</li>`).join('');
+  const rb = es ? fdnEs(reviewBy(c)) : fdn(reviewBy(c));
+  const chTxt = appeal ? t.chB : t.chA(rb, ok);
+  return `<div class="paper"><div class="lh"><div><b>Seguridad Social · INSS Madrid</b><div style="font-size:12px;color:#7a7173">Ref. ${c.appeal||c.mode==='appeal'?c.refA:c.ref}</div></div><div style="font-size:12px;color:#7a7173;text-align:right">${es?fdnEs(dt):fdn(dt)}<br>${c.name.split(' & ')[0]}<br>${c.addr.split(' (')[0]}</div></div>
+    <h3>${head}</h3><p>${t.dear(c.first)}</p>
+    ${d.note?`<p><i>${esc(d.note)}</i></p>`:''}
+    <div class="sec"><div class="k">${t.res}</div><p><b>${resTxt}</b></p></div>
+    <div class="sec"><div class="k">${t.amt}</div>${amt}</div>
+    <div class="sec"><div class="k">${t.rule}</div>${rule}</div>
+    <div class="sec"><div class="k">${t.data}</div><ul>${data}</ul></div>
+    <div class="sec"><div class="k">${t.who}</div><ul>${who}</ul><div class="ailine">${S.aiOn ? t.aiLine : t.aiLineOff}</div></div>
+    <div class="sec"><div class="k">${t.ch}</div><p>${chTxt}</p>${ok&&!appeal?`<p>${t.chg}</p>`:''}</div>
+    <div class="sec"><div class="k">${t.help}</div><p>${t.help1}</p>${c.paper?`<p>${t.post}</p>`:''}</div>
+    <div class="foot">${t.proto}</div></div>`;
+}
+</script>
+<script>
+/* =====================================================================
+   STATE · one object per demo case, rebuilt by "Restart case"
+   ===================================================================== */
+let S;
+const app = document.getElementById('app');
+const C = () => CASES[S.sc];
+const rowToEntry = a => ({t:a[0], a:a[1], who:a[2], kind:a[3], act:a[4], d:a[5], pu:a[6]});
+function fresh(sc){
+  const c = CASES[sc];
+  const items = {}; (c.askDefault||[]).forEach(i => items[i] = true);
+  return {sc, screen:'queue', hist:[], tab: c.mode==='appeal' ? 'appeals' : 'cases', filter:'all', sort:'priority',
+    aiOn:true, flags:{}, drawer:null, df:{pid:null, en:'', es:'', rule:''},
+    ask:{items, days:10, lang:'en', ch:Object.assign({post:false, sms:true, app:true, email:true, caiss:false}, c.askCh||{}), sent:false},
+    replied:false, rerun:false, opened:false, done:false, afilter:'all', atab:'case', showCites:true, excOpen:false,
+    dec:{type:null, ground:null, ruleOther:'', reason:'', note:'', ok:false, lang: c.paper ? 'es' : 'en'},
+    audit:c.audit0.map(rowToEntry), day:c.now, clock:toMin(c.start)};
+}
+let timers = [];
+function clearTimers(){ timers.forEach(clearTimeout); timers = []; }
+
+/* ---------- audit trail: append-only, every entry gets a seal chained to the one before ---------- */
+function log(a, who, kind, act, d, pu, extra){
+  extra = extra || {};
+  const c = C(), cap = S.day === c.decDate ? toMin(c.decAt) - 1 : 1439;
+  let m;
+  if (extra.min != null) m = extra.min; else { m = Math.min(S.clock, cap); S.clock = Math.min(S.clock + 1, 1439); }
+  const e = Object.assign({t:S.day+' '+hm(m), a, who, kind, act, d, pu}, extra);
+  delete e.min; S.audit.push(e);
+}
+function openCase(){
+  if (S.opened) return; S.opened = true;
+  const ap = C().mode === 'appeal';
+  log('hum', C().user.name, 'access', ap ? 'Opened the appeal' : 'Opened the case file', ap ? 'Shown: the first decision, the appeal text with its AI summary, documents and the data checks.' : 'Shown: household, 8 data checks with sources, documents, AI summary.', ap ? 'Review the appeal' : 'Decide the IMV application');
+}
+
+/* ---------- checks, flags and what still blocks the decision ---------- */
+function flagById(id){ return C().ai.flags.find(f => f.id === id); }
+function deadlineDate(){ return addWork(D(S.day), S.ask.days); }
+function getChecks(){
+  const c = C();
+  const list = (c.mode === 'appeal' && !S.rerun) ? c.checks0 : c.checks;
+  return list.map(k => {
+    const r = Object.assign({}, k);
+    if (k.act && k.act.indexOf('flag:') === 0){
+      const f = S.flags[k.act.slice(5)];
+      if (f && f.st !== 'open'){ r.res = 'ok'; r.note = 'Assessed by '+f.by+': '+f.rule.replace(/^Art\. /,'art. ').replace(' · ',' · '); }
+    }
+    if (k.act === 'ask'){
+      if (S.replied){ r.res = 'ok'; r.val = c.reply.val; r.src = ['Padrón certificate']; r.when = '7 Dec'; r.need = 'Who is registered at the address she lives at now'; r.note = null; }
+      else if (S.ask.sent){ r.res = 'wait'; r.note = 'Waiting for the citizen · deadline '+fd(deadlineDate())+' · the 30-day clock is paused'; }
+    }
+    if (c.changed && c.changed.indexOf(k.id) >= 0 && S.rerun) r.changed = true;
+    return r;
+  });
+}
+function blockers(){
+  const out = [], c = C();
+  getChecks().forEach(k => {
+    if (k.res === 'wait') out.push({t:'Waiting for the citizen until '+fd(deadlineDate()), go:'ask', kind:'wait'});
+    else if (k.res === 'person'){
+      if (k.act && k.act.indexOf('flag:') === 0 && S.aiOn) return;
+      out.push({t:'"'+k.req+'" needs a person', go: k.act === 'ask' ? 'ask' : 'case', kind: k.act === 'ask' ? 'ask' : 'check', act:k.act});
+    }
+  });
+  if (S.aiOn) c.ai.flags.forEach(f => { if (!S.flags[f.id]) out.push({t:'Answer the AI flag: '+f.title, go:'case', kind:'flag'}); });
+  if (S.ask.sent && !S.replied && !out.some(b => b.kind === 'wait')) out.push({t:'Waiting for the citizen until '+fd(deadlineDate()), go:'asked', kind:'wait'});
+  if (c.mode === 'appeal' && !S.rerun) out.push({t:'Re-run the data checks with current data', go:'appeal', kind:'rerun'});
+  return out;
+}
+function resolveFlag(id, st, p){
+  const f = flagById(id), pr = p || f.presets[0];
+  S.flags[id] = {st, reason:{en:pr.en, es:pr.es}, rule:pr.rule, by:C().user.name};
+  if (st === 'overridden')
+    log('hum', C().user.name, 'override', 'Overrode AI flag: '+f.title, 'AI suggested: '+f.sug, 'Human oversight (AI Act art. 14(4)(d))', {ro: 'Reason given to the citizen: '+(pr.en||'')+'  ·  Rule: '+pr.rule});
+  else if (st === 'assessed')
+    log('hum', C().user.name, 'human', 'Assessed without AI: '+f.title, 'AI assist was off. The caseworker answered the question from the data and the documents.', 'Decide the application', {ro:'Reason: '+(pr.en||'')+'  ·  Rule: '+pr.rule});
+  else
+    log('hum', C().user.name, 'human', 'Confirmed the AI reading: '+f.title, 'The caseworker agreed with the suggestion. The original document stays attached.', 'Human oversight (AI Act art. 14(4)(a), (c))', {ro:'Reason: '+(pr.en||'')+'  ·  Rule: '+pr.rule});
+}
+function sendAsk(){
+  const c = C(), names = ASKABLE.filter(x => S.ask.items[x.id]).map(x => x.t);
+  const chs = [['app','online account'],['sms','SMS, no links'],['email','email'],['post','post'],['caiss','call from CAISS']].filter(x => S.ask.ch[x[0]]).map(x => x[1]).join(', ');
+  S.ask.sent = true; S.ask.sentDay = S.day;
+  log('hum', c.user.name, 'human', 'Asked the citizen for information', names.join('; ')+'. Deadline '+fd(deadlineDate(), true)+' ('+S.ask.days+' working days). Sent by: '+chs+'.', 'Complete the application (Ley 39/2015, art. 68)');
+  log('sys', 'Clock', 'system', '30-day clock paused', 'Until the information arrives (Ley 39/2015, art. 22.1.a). The procedure can stay suspended for at most 3 months (Ley 19/2021, art. 28.4). Reminder planned 3 days before the deadline.', 'Keep the legal time limits fair');
+}
+function doReply(){
+  const c = C(), r = c.reply;
+  if (r){ S.day = r.when; S.clock = toMin(r.time); }
+  S.replied = true;
+  log('hum', c.key === 'R' ? N.carmen+' · CAISS Alcalá' : c.user.name, 'access', 'Information received', r ? r.what+'. Scanned and attached to the case.' : 'The citizen sent the documents. Attached to the case.', 'Complete the application');
+  log('sys', 'Clock', 'system', '30-day clock restarted', c.key === 'R' ? 'Paused 4 days (Thu 3 Dec to Mon 7 Dec).' : 'Resumed.', 'Keep the legal time limits fair');
+  if (c.key === 'R') log('sys', 'Data checks', 'data', 'Address check updated', 'Rosa is the only person registered at Calle Mayor 9 (padrón certificate). Check now met.', 'Check household and residence (art. 6, 21.4)');
+}
+function doRerun(){
+  const c = C(); S.rerun = true;
+  log('hum', c.user.name, 'human', 'Re-ran the data checks with current data', 'Hacienda, Seguridad Social, padrón and civil registry queried again. Income now €640 a month (art. 11.5).', 'Review the decision from scratch (Ley 36/2011, art. 71)');
+  log('sys', 'Data checks', 'data', 'Seguridad Social records queried', 'Aug–Oct 2026 average: €640 a month. Matches the 3 payslips.', 'Check current income (art. 11.5)');
+}
+function recordDecision(){
+  const c = C(), d = S.dec, ok = d.type === 'approve', e = c.est, appeal = c.mode === 'appeal', m = toMin(c.decAt);
+  const g = grd(d.ground);
+  const what = ok ? (appeal ? 'Decision: overturned, approved' : 'Decision: approved') : (appeal ? 'Decision: first refusal upheld' : 'Decision: refused');
+  const det = ok ? eur(e.total)+' a month from '+c.fromTxt+'. Rule: Ley 19/2021, art. 10, 11, 13, 14.1.' : 'Ground: '+(g?g.t:'')+'. Rule: '+(g ? (g.id === 'other' ? d.ruleOther : g.rule) : '')+'. Reason: '+d.reason;
+  log('hum', c.user.name, 'human', what, det, 'Decide the application', {min:m});
+  if (S.aiOn) log('ai', 'AI assist', 'ai', 'Letter drafted', 'Drafted from the decision, the rule and the data used (EN and ES). Six required parts fixed. Read by '+c.user.name+' before sending.', 'Explain the decision in plain language (AI Act art. 26(11), 86)', {min:m});
+  else log('sys', 'Notification service', 'system', 'Letter built from the fixed template', 'AI assist was off. The reason is the one '+c.user.name+' wrote. Six required parts fixed (EN and ES).', 'Explain the decision in plain language (AI Act art. 26(11), 86)', {min:m});
+  log('sys', 'Notification service', 'system', 'Letter sent', c.paper ? 'Post and SMS without links. Task for CAISS Alcalá: call the citizen if she has questions.' : 'Online account, SMS without links and email.', 'Notify the citizen', {min:m+1});
+  if (ok) log('sys', 'Payment service', 'system', 'Payment scheduled', eur(e.total)+' a month, from '+c.fromTxt+' (art. 14.1).', 'Pay the benefit', {min:m+1});
+  S.done = true;
+}
+const DEFAULT_APPROVE = () => { S.dec.type = 'approve'; S.dec.ok = true; };
+
+/* ---------- navigation ---------- */
+const SCREENS = {};
+const FLOW = {
+  L:['queue','case','decision','done','audit','about'],
+  D:['queue','case','flag','decision','done','audit','about'],
+  R:['queue','case','ask','asked','reply','decision','done','audit','about'],
+  J:['queue','appeal','decision','done','audit','about']
+};
+function go(id){
+  if (!SCREENS[id]) return;
+  if (id !== 'queue') openCase();
+  if (S.screen !== id) S.hist.push(S.screen);
+  S.screen = id; S.drawer = null;
+  if (id === 'flag'){ const f = C().ai.flags[0]; if (f && !S.flags[f.id]) openDrawer(f.id, true); }
+  render(false);
+}
+function back(){
+  let prev = S.hist.pop();
+  while (prev === S.screen) prev = S.hist.pop();
+  S.screen = prev || 'queue'; S.drawer = null; render(false);
+}
+function jump(id){
+  const c = C();
+  if (id !== 'queue') openCase();
+  if (c.key === 'D' && ['decision','done'].includes(id)){ c.ai.flags.forEach(f => { if (!S.flags[f.id]) resolveFlag(f.id, f.id === 'f1' ? 'overridden' : 'confirmed'); }); }
+  if (c.key === 'R' && ['asked','reply','decision','done'].includes(id)){ if (!S.ask.sent) sendAsk(); }
+  if (c.key === 'R' && ['reply','decision','done'].includes(id)){ if (!S.replied) doReply(); }
+  if (c.key === 'J' && ['decision','done'].includes(id)){ if (!S.rerun) doRerun(); }
+  if (['decision','done'].includes(id) && !S.dec.type) DEFAULT_APPROVE();
+  if (id === 'done' && !S.done) recordDecision();
+  const f = FLOW[S.sc], idx = f.indexOf(id); S.hist = idx > 0 ? f.slice(0, idx) : [];
+  S.screen = id; S.drawer = null;
+  if (id === 'flag'){ const fl = c.ai.flags[0]; if (fl && !S.flags[fl.id]) openDrawer(fl.id, true); }
+  render(false);
+}
+function openDrawer(id, quiet){
+  const f = flagById(id); S.drawer = {id};
+  S.df = {pid:null, en:'', es:'', rule:''};
+  if (!quiet) render();
+}
+let toastT;
+function toast(msg){
+  const old = document.getElementById('toast'); if (old) old.remove();
+  const t = document.createElement('div'); t.className = 'toast'; t.id = 'toast'; t.setAttribute('role', 'status'); t.innerHTML = I('check') + '<span>' + esc(msg) + '</span>';
+  app.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2800);
+}
+
+/* ---------- shared UI pieces ---------- */
+function appHeader(){
+  const c = C(), now = D(S.day), n = visibleRows().length, na = visibleAppeals().length;
+  const tab = (id, label, count, ic, cur) => `<button data-act="tab" data-v="${id}" aria-current="${cur}">${I(ic)}${label}${count != null ? `<span class="n">${count}</span>` : ''}</button>`;
+  return `<div class="ahd"><div class="brand"><small>Seguridad Social<span class="proto">PROTOTYPE</span></small><b>IMV Caseworker desk</b></div>
+    <nav class="tabs" aria-label="Sections">${tab('cases','Queue',n,'queue',S.screen==='queue'&&S.tab==='cases')}${tab('appeals','Appeals',na,'scale',S.screen==='queue'&&S.tab==='appeals')}${tab('audit','Audit log',null,'log',S.screen==='audit')}</nav>
+    <div class="sp"></div>
+    <div class="aisw" title="Stop button for the AI (AI Act art. 14(4)(e))"><span>AI assist</span><label class="switch"><input type="checkbox" data-act="ai" ${S.aiOn?'checked':''} aria-label="AI assist on or off"><i></i></label><span class="st">${S.aiOn?'On':'Off'}</span></div>
+    <button class="ghostb" data-go="about">${I('info')}About this AI</button>
+    <div class="user"><span class="av">${initials(c.user.name)}</span><span>${esc(c.user.name)}<small>${esc(c.user.role.split(' · ')[0])}</small></span></div></div>`;
+}
+function pageHead(crumbs, title, sub, actions){
+  const cr = crumbs.map((x, i) => x.go ? `<button data-go="${x.go}">${x.t}</button>` : `<span>${x.t}</span>`).join('<span>›</span>');
+  return `<div class="pg-h"><div><div class="crumb">${cr}</div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="sp"></div>${actions || ''}</div>`;
+}
+function stIcon(res){ return res === 'ok' ? I('check') : res === 'person' ? I('eye') : res === 'fail' ? I('x') : I('pause'); }
+const STLBL = {ok:'Met', person:'Needs a person', fail:'Not met', wait:'Waiting'};
+
+/* ---------- render, side list, notes ---------- */
+let lastScreen = null, lastDrawer = false;
+function render(keep){
+  clearTimers();
+  const scr = SCREENS[S.screen];
+  const pb = app.querySelector('.pg-b'), db = app.querySelector('.drawer .db');
+  const st = (keep !== false && pb && lastScreen === S.screen) ? pb.scrollTop : 0, dst = db ? db.scrollTop : 0;
+  app.innerHTML = appHeader() + scr.render() + (S.drawer ? drawerHTML() : '');
+  const pb2 = app.querySelector('.pg-b'); if (pb2) pb2.scrollTop = st;
+  const db2 = app.querySelector('.drawer .db'); if (db2) db2.scrollTop = dst;
+  lastScreen = S.screen;
+  const hasDr = !!S.drawer;
+  if (hasDr && !lastDrawer){ const fc = app.querySelector('.drawer .chip'); if (fc) fc.focus({preventScroll:true}); }
+  lastDrawer = hasDr;
+  if (scr.after) scr.after();
+  renderNav(); renderNotes();
+  try { localStorage.setItem('imva2', JSON.stringify({sc:S.sc, screen:S.screen})); } catch(e){}
+}
+const nameOf = s => typeof s.name === 'function' ? s.name() : s.name;
+function renderNav(){
+  const list = FLOW[S.sc]; let g = '', html = '';
+  list.forEach(id => { const s = SCREENS[id]; if (s.group !== g){ g = s.group; html += `<li class="grp">${g}</li>`; } html += `<li><button data-jump="${id}" aria-current="${S.screen===id}">${nameOf(s)}</button></li>`; });
+  document.getElementById('slist').innerHTML = html;
+  const c = C();
+  document.getElementById('caseCard').innerHTML = `<b>${esc(c.title)}</b><p>${esc(c.blurb)}</p>`;
+  ['L','D','R','J'].forEach(k => document.getElementById('sc'+k).setAttribute('aria-pressed', S.sc === k));
+  const cur = document.querySelector('.slist [aria-current="true"]'); if (cur) cur.scrollIntoView({block:'nearest'});
+}
+function renderNotes(){
+  const s = SCREENS[S.screen], n = s.note || {}, i = FLOW[S.sc].indexOf(S.screen) + 1;
+  const val = v => typeof v === 'function' ? v() : v, tip = val(n.tip), req = val(n.req), why = val(n.why);
+  document.getElementById('notes').innerHTML = `<h3>${i ? 'Screen '+i+' of '+FLOW[S.sc].length : 'Optional screen'}</h3>
+    <div class="note-card"><div class="lbl">Brief requirement</div><p>${req||''}</p></div>
+    <div class="note-card"><div class="lbl">Why it looks like this</div><p>${why||''}</p></div>
+    ${tip ? `<div class="note-card tip"><div class="lbl">Try this</div><p>${tip}</p></div>` : ''}
+    <div class="note-card"><div class="lbl">Demo data</div><p>Invented people and records. Amounts use the 2026 IMV rules. Dates and times match the citizen prototype (C2).</p></div>`;
+}
+</script>
+<script>
+/* =====================================================================
+   SCREEN · Case queue (and the appeals list)
+   ===================================================================== */
+const inQueue = r => D(r.rec) <= D(S.day) && D(r.closed) >= D(S.day);
+const visibleRows = () => QROWS().filter(inQueue);
+const visibleAppeals = () => AROWS().filter(inQueue);
+const isHeld = r => !!r.hold || (r.key && r.key === S.sc && S.ask.sent && !S.replied);
+const pauseDays = () => (S.replied && S.ask.sentDay) ? Math.max(0, dayDiff(D(S.ask.sentDay), D(S.day))) : 0;
+const targetOf = r => addDays(D(r.rec), TARGET[r.route] + (r.key && r.key === S.sc ? pauseDays() : 0));
+function leftOf(r){ return dayDiff(D(S.day), targetOf(r)); }
+function dueInfo(r){
+  if (isHeld(r)) return {date:'Paused', txt: r.holdTo ? 'until '+r.holdTo : (r.key ? 'until '+fd(deadlineDate()) : 'Clock paused'), cls:''};
+  const left = leftOf(r), due = targetOf(r);
+  return {date:fd(due), cls: left < 0 ? 'late' : left <= 2 ? 'soon' : 'ok',
+    txt: left < 0 ? (-left)+' day'+(-left>1?'s':'')+' late' : left === 0 ? 'Today' : left+' day'+(left>1?'s':'')+' left'};
+}
+function rowWhy(r){
+  if (r.key && r.key === S.sc){
+    if (S.done) return 'Decision recorded and letter sent';
+    if (r.key === 'D' && Object.keys(S.flags).length === 2) return 'Both AI flags answered · ready to decide';
+    if (r.key === 'R' && S.replied) return 'Padrón certificate received · ready to decide';
+    if (r.key === 'R' && S.ask.sent) return 'Waiting for the padrón certificate · deadline '+fd(deadlineDate());
+  }
+  return r.why;
+}
+function sortedRows(){
+  let rows = visibleRows();
+  if (S.filter === 'urgent') rows = rows.filter(r => r.urgent.length);
+  else if (S.filter !== 'all') rows = rows.filter(r => r.route === S.filter);
+  const k = {
+    priority: r => [isHeld(r)?1:0, r.urgent.length?0:1, leftOf(r), r.rec],
+    oldest: r => [0, 0, 0, r.rec],
+    due: r => [isHeld(r)?1:0, 0, leftOf(r), r.rec]
+  }[S.sort];
+  return rows.slice().sort((a, b) => { const x = k(a), y = k(b); for (let i = 0; i < 4; i++){ if (x[i] < y[i]) return -1; if (x[i] > y[i]) return 1; } return 0; });
+}
+function queueTable(){
+  const c = C(), rows = sortedRows();
+  if (!rows.length) return `<div class="card center muted">No cases match this filter.</div>`;
+  return `<table class="qt"><thead><tr><th>Case</th><th>Why it is here</th><th>Channel</th><th>Decide by</th><th>Assigned</th></tr></thead><tbody>${rows.map(r => {
+    const due = dueInfo(r), mine = r.to === c.user.name, dec = r.key === S.sc && S.done;
+    return `<tr class="go ${mine?'me':''} ${r.key?'':'dim'}" tabindex="0" data-act="open" data-id="${r.id}">
+      <td><div class="nm">${esc(r.name)}</div><div class="sm">${esc(r.hh)}</div><div class="tags">${tagRoute(r.route)}${tagUrgent(r.urgent)}${r.flags ? `<span class="tag ai">${I('spark')}${r.route==='fraud'?'Flag · 1 fact to check':'AI flag · '+r.flags}</span>` : ''}${dec ? '<span class="tag ok">Decided</span>' : ''}${isHeld(r) ? '<span class="tag hold">'+I('pause')+'Waiting for citizen</span>' : ''}</div></td>
+      <td>${esc(rowWhy(r))}</td>
+      <td><span class="row" style="gap:6px">${I(CHAN[r.ch][0])}${CHAN[r.ch][1]}</span></td>
+      <td>${due.date}<div class="mt4"><span class="due ${due.cls}">${due.txt}</span></div></td>
+      <td>${mine ? '<b>You</b>' : esc(r.to)}</td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+function appealsTable(){
+  const c = C(), rows = visibleAppeals();
+  return `<table class="qt"><thead><tr><th>Request for review</th><th>First decision</th><th>Filed</th><th>Our target (30 days)</th><th>Assigned to</th></tr></thead><tbody>${rows.map(r => {
+    const mine = r.to === c.user.name, due = addDays(D(r.rec), 30), left = dayDiff(D(S.day), due);
+    const dec = r.key === S.sc && S.done;
+    return `<tr class="go ${mine?'me':''} ${r.key?'':'dim'}" tabindex="0" data-act="open" data-id="${r.id}">
+      <td><div class="nm">${esc(r.name)}</div><div class="sm">${esc(r.ref)}</div><div class="tags"><span class="tag appeal">${I('scale')}Appeal</span>${dec?'<span class="tag ok">Answered</span>':''}</div><div class="sm mt4">${esc(r.why)}</div></td>
+      <td>${esc(r.orig)}<div class="sm">by ${esc(r.by)}</div></td><td>${fd(D(r.rec))}</td>
+      <td>${fd(due)}<div class="mt4"><span class="due ${left<=7?'soon':'ok'}">${left} days left</span></div></td>
+      <td>${mine ? '<b>You</b>' : esc(r.to)}${r.to==='Unassigned'?'<div class="sm">Reviewer must not be '+esc(r.by)+'</div>':''}</td></tr>`;
+  }).join('')}</tbody></table>
+  <p class="xs mt12">Assignment is automatic: the reviewer is never the person who made the first decision or who touched the case.</p>`;
+}
+SCREENS.queue = {
+  name:'Case queue', group:'Work queue',
+  note:{
+    req(){ return S.tab === 'appeals' ? 'Appeals handled by a different caseworker.' : 'A queue that sorts cases by priority: fast track, needs review, urgent (children or no income), fraud check.'; },
+    why(){ return S.tab === 'appeals'
+      ? 'Appeals have their own list. The reviewer is assigned automatically and can never be the person who made the first decision or who touched the case, and the row says who is blocked. Our target is an answer within 30 days (today the law gives the INSS 45 days, Ley 36/2011, art. 71).'
+      : 'The four buckets are filters with live counts. "Urgent" (children under 18 or no income) is a tag, not a route, so Lucía can be fast track and urgent at once. Priority order: urgent first, then days left to the service target (7 days fast track, 14 needs review, 30 fraud check). Cases waiting for the citizen sink while their clock is paused. A fraud-check row states the one fact that put it there, never a score.'; },
+    tip(){ return S.tab === 'appeals' ? 'Open Javier\'s appeal. The other two rows show a reviewer who is blocked from their own earlier decision.' : 'Click a filter, then open one of the four people who have a case. Cases of the other demo people open from here too.'; }},
+  render(){
+    const c = C(), vis = visibleRows(), cnt = f => f === 'all' ? vis.length : f === 'urgent' ? vis.filter(r => r.urgent.length).length : vis.filter(r => r.route === f).length;
+    const tabs = [['all','All cases','list'],['fast','Fast track','fast'],['review','Needs review','eye'],['urgent','Urgent','alert'],['fraud','Fraud check','shield']];
+    const isA = S.tab === 'appeals';
+    const body = isA ? appealsTable() : `<div class="qtabs" role="group" aria-label="Filter the queue">${tabs.map(t => `<button class="qtab" data-act="filter" data-v="${t[0]}" aria-pressed="${S.filter===t[0]}"><b>${cnt(t[0])}</b><span>${I(t[2])}${t[1]}</span></button>`).join('')}</div>
+      <div class="qbar"><span>Sorted by</span><div class="segm" role="group" aria-label="Sort order">${[['priority','Priority'],['due','Decide by'],['oldest','Oldest first']].map(s => `<button data-act="sort" data-v="${s[0]}" aria-pressed="${S.sort===s[0]}">${s[1]}</button>`).join('')}</div><span class="sp"></span><span>Urgent first, then days left. Waiting cases sink while the clock is paused.</span></div>${queueTable()}`;
+    return `<div class="pg">${pageHead([{t:'Queue'}], isA ? 'Requests for review' : 'Case queue', 'INSS Madrid · '+fdl(D(S.day)), `<span class="badge gray">${I('users')}${isA ? 'A different caseworker reviews every appeal' : 'Team queue · your cases are marked'}</span>`)}<div class="pg-b">${body}</div></div>`;
+  }
+};
+
+/* =====================================================================
+   SCREEN · Case review (data checks, AI summary and flags)
+   ===================================================================== */
+function checkRow(k){
+  const act = k.res === 'person'
+    ? (k.act && k.act.indexOf('flag:') === 0 ? `<button class="b sm sec" data-act="review" data-id="${k.act.slice(5)}">${S.aiOn ? 'See AI flag' : 'Assess'}</button>` : `<button class="b sm" data-go="ask">Ask the citizen</button>`)
+    : k.res === 'wait' ? '<span class="tag hold">'+I('pause')+'Waiting</span>' : '';
+  const lbl = k.res === 'person' ? '<span class="tag urgent">Needs a person</span>' : k.res === 'wait' ? '<span class="tag hold">Waiting for the citizen</span>' : k.res === 'fail' ? '<span class="tag fail">Not met in the first decision</span>' : '';
+  return `<div class="chk ${k.res}"><span class="st ${k.res}" title="${STLBL[k.res]}" role="img" aria-label="${STLBL[k.res]}">${stIcon(k.res)}</span>
+    <div class="main"><div class="rq">${esc(k.req)}<span class="rule">${esc(k.rule)}</span>${lbl}${k.changed ? '<span class="diff">Changed since 20 Nov</span>' : ''}</div>
+      <div class="val">${esc(k.val)}</div><div class="needs">Rule: ${esc(k.need)}</div>
+      ${k.note ? `<div class="needs" style="color:var(--a-green);font-weight:700;display:flex;gap:6px;align-items:center">${I('user')}${esc(k.note)}</div>` : ''}
+      <div class="srcs">${srcs(k.src)}<span class="when">checked ${esc(k.when)}</span></div></div>${act}</div>`;
+}
+function flagCard(f){
+  const st = S.flags[f.id];
+  if (st) return `<div class="flagc done"><div class="t">${I('check')}<span>${esc(f.title)}</span></div><div class="res">${I('user')}<span><b>${st.st === 'overridden' ? 'Overridden' : st.st === 'assessed' ? 'Assessed' : 'Confirmed'} by ${esc(st.by)}.</b> ${esc(st.reason.en)}<br><span class="xs">${esc(st.rule)} · saved in the audit log</span></span></div><div class="acts"><button class="b sm ghost" data-act="reopen" data-id="${f.id}">Change my answer</button></div></div>`;
+  return `<div class="flagc"><div class="t">${I('flag')}<span>${esc(f.title)}</span></div>
+    <div class="why"><b>Why:</b> ${esc(f.why)}</div>
+    <ul class="ev">${f.ev.map(x => `<li><span>${esc(x[0])}</span>${src(x[1])}</li>`).join('')}</ul>
+    <div class="sg"><b>AI suggests:</b> ${esc(f.sug)}</div>
+    <div class="acts"><button class="b sm sec" data-act="flagAgree" data-id="${f.id}">${esc(f.agree)}</button><button class="b sm sec" data-act="review" data-id="${f.id}">Override…</button><button class="b sm ghost" data-go="ask">Ask for more information</button></div></div>`;
+}
+function aiPanel(){
+  const c = C();
+  if (!S.aiOn) return `<div class="ai off"><div class="hd">${I('spark')}AI assist is off<span class="sp"></span></div><p>You are working without suggestions. The data checks, the sources and the audit log still run, and the switch being turned off is recorded.</p><button class="b sm sec" data-act="aiOn">Turn AI assist on</button></div>`;
+  let h = `<div class="ai"><div class="hd">${I('spark')}AI summary<span class="sp"></span><span class="tag ai">Suggestion · you decide</span></div><p>${esc(c.ai.summary)}</p><p style="margin:0"><b>${esc(c.ai.next)}</b></p>
+    <details><summary>What the AI looked at</summary><ul>${c.ai.looked.map(x => '<li>'+esc(x)+'</li>').join('')}<li><b>Not used:</b> ${esc(c.ai.notUsed)}</li></ul></details>
+    <div class="guard">${I('lock')}The AI never approves or refuses. A person decides.</div>`;
+  if (!c.ai.flags.length) h += `<div class="flagc done"><div class="res">${I('check')}<span><b>No flags.</b> A flag is only raised from a specific fact a person can check. None applied to this case.</span></div></div>`;
+  c.ai.flags.forEach(f => { h += flagCard(f); });
+  return h + '</div>';
+}
+function estCard(){
+  const c = C(), e = c.est;
+  return `<div class="card"><h2>${I('euro')}If approved<span class="sp"></span><span class="xs">same maths as the citizen app</span></h2><div class="big" style="font-size:26px;font-weight:700">${eur(e.total)} <span class="small">a month from ${esc(c.fromTxt)}</span></div>
+    <p class="small mt8 mb0">Guaranteed income ${eur(e.guaranteed)} − income ${eur(e.income)}${e.supp ? ' + child supplement '+eur(e.supp) : ''}. Asset limit ${eur0(e.assetLimit)}.</p></div>`;
+}
+function clockBlock(){
+  const c = C(), r = {route:c.route, rec:c.rec, key:c.key}, due = dueInfo(r), held = isHeld(r);
+  return `<div class="clock"><div class="k">Received</div><div class="v">${fd(D(c.rec))} · ${c.recT}</div>
+    <div class="k">Decide by · ${ROUTE[c.route][0]} target</div><div class="v">${held ? 'Paused' : due.date+' <span class="due '+due.cls+'">'+due.txt+'</span>'}</div>
+    <div class="k">Our 30-day promise</div><div class="v" style="font-size:13px">${held ? 'Clock paused since '+fd(D(S.ask.sentDay||S.day)) : fd(addDays(D(c.rec), 30 + pauseDays()))}<div class="xs" style="font-weight:400">The legal limit is 6 months; silence counts as refusal (art. 28.3)</div></div></div>`;
+}
+function caseView(banner){
+  const c = C(), cks = getChecks(), bl = blockers(), met = cks.filter(k => k.res === 'ok').length;
+  const askFirst = bl.some(b => b.kind === 'ask');
+  const foot = `<div class="pg-f">${bl.length ? `<span class="small" style="color:var(--a-amber);font-weight:700;display:flex;gap:7px;align-items:center">${I('alert')}Before you decide: ${esc(bl[0].t)}${bl.length > 1 ? ' (+'+(bl.length-1)+' more)' : ''}</span>` : `<span class="small" style="color:var(--a-green);font-weight:700;display:flex;gap:7px;align-items:center">${I('check')}Everything is checked. Ready to decide.</span>`}<span class="sp"></span>
+    <button class="b ${askFirst ? '' : 'sec'}" data-go="ask">${I('mail')}Ask the citizen for information</button>
+    <button class="b ${askFirst ? 'sec' : ''}" data-go="decision" ${bl.length ? 'disabled' : ''}>Go to decision${I('right')}</button></div>`;
+  return `<div class="pg">${pageHead([{t:'Queue', go:'queue'},{t:c.ref}], 'Case review', 'Data checks and AI suggestions for one application', `<button class="b sm sec" data-go="audit">${I('log')}Audit trail</button>`)}
+  <div class="pg-b">${banner || ''}
+    <div class="chead"><div class="who"><div class="tags">${tagRoute(c.route)}${tagUrgent(c.urgent)}<span class="tag hold">${I(CHAN[c.ch][0])}${esc(c.chLabel)}</span></div>
+      <h1>${esc(c.name)}</h1><div class="meta"><span class="ref">${c.ref}</span><span>${I('pin')}${esc(c.addr)}</span><span>${I('users')}${c.members.length} in the household</span></div></div>${clockBlock()}</div>
+    ${c.ch === 'person' ? `<div class="banner info">${I('hand')}<span class="sp"><b>Applied in person.</b> ${esc(N.carmen)} entered this application with Rosa at CAISS Alcalá de Henares, in this same system. Her letters go by post and SMS. Nobody is asked to use a digital channel.</span></div>` : ''}
+    <div class="cols"><div>
+      <div class="card"><h2>${I('users')}Household<span class="sp"></span><span class="xs">from the padrón and the civil registry</span></h2><div class="mem-row">${c.members.map(m => `<div class="mem ${m.warn ? 'warn' : ''}"><span class="av">${esc(initials(m.n))}</span><span><b>${esc(m.n)}</b><span>${esc(m.rel)} · ${esc(m.info)}</span></span></div>`).join('')}</div></div>
+      <div class="card"><h2>${I('shield')}Requirements checked against official data<span class="sp"></span><span class="tag ${met === cks.length ? 'ok' : 'urgent'}">${met} of ${cks.length} met</span></h2>${cks.map(checkRow).join('')}</div>
+      <div class="card"><h2>${I('doc')}Documents</h2>${c.docs.length ? c.docs.map(d => `<div class="doc"><span class="ib">${I(d.ic)}</span><span class="sp"><b>${esc(d.t)}</b><span>${esc(d.d)}</span></span>${d.open ? `<button class="b sm sec" data-act="toast" data-arg="Opens the original document (demo)">Open original</button>` : ''}</div>`).join('') : `<p class="small mb0">${esc(c.docsNote)}</p>`}${S.replied && c.reply ? `<div class="doc"><span class="ib">${I('city')}</span><span class="sp"><b>${esc(c.reply.what)}</b><span>Scanned by ${esc(N.carmen)}. Attached to the case.</span></span></div>` : ''}</div>
+    </div><div>${aiPanel()}${estCard()}</div></div></div>${foot}</div>`;
+}
+SCREENS.case = {
+  name:'Case review', group:'Review a case',
+  note:{req:'For each case, every requirement checked against official data, with the source shown. An AI summary and flags with reasons, clearly marked as suggestions for the human to decide on.',
+    why:'Facts and suggestions look different on purpose. The 8 checks have a solid status icon and source badges. The AI panel is dashed gold and says "you decide". Every flag needs an answer before the decision opens, and "Agree" and "Override" have the same weight on purpose, so accepting is never the easy path (automation bias, AI Act art. 14(4)(b)). Turn AI assist off in the header and the checks still work.',
+    tip(){ return S.sc === 'L' ? 'Read the checks, then Go to decision. Try the AI switch in the header.' : S.sc === 'D' ? 'Two AI flags. Open the first one and choose Override (next screen).' : 'The amber check needs a document from Rosa. Click "Ask the citizen".'; }},
+  render(){ return caseView(S.done ? doneBanner() : ''); }
+};
+function doneBanner(){
+  const c = C();
+  return `<div class="banner green">${I('check')}<span class="sp"><b>Decision recorded at ${c.decAt} by ${esc(c.user.name)}.</b> This case is closed. <button class="link" data-go="done">See what happened</button></span></div>`;
+}
+SCREENS.flag = {
+  name:'AI flag · override', group:'Review a case',
+  note:{req:'A demo where the AI flags Dani and Marta\'s household and the caseworker overrides it.',
+    why:'The override asks for a reason written for the citizen and the rule that supports it. Both are required, both go into the letter and the audit log. Overriding is a normal action (AI Act art. 14(4)(d)), so the screen says it is never used to rate the caseworker.',
+    tip:'Pick "Child in common", read the reason, choose art. 21.4 and confirm. Then answer the second flag with "Confirm reading". (Agreeing with the first flag would split the household in two, a path this demo does not build.)'},
+  render(){ return caseView(S.done ? doneBanner() : ''); }
+};
+function drawerHTML(){
+  const f = flagById(S.drawer.id), df = S.df;
+  const rules = [...new Set(f.presets.map(p => p.rule))], other = 'Other rule (named in the reason)';
+  const okLen = df.en.trim().length >= 20, okRule = !!df.rule;
+  return `<div class="scrim" data-act="closeDrawer"></div><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="dT"><div class="dh"><h2 id="dT">${S.aiOn ? 'Override AI flag' : 'Record your assessment'}</h2><button class="b sm ghost" data-act="closeDrawer" aria-label="Close">${I('x')}</button></div>
+  <div class="db"><div class="flagc" style="margin-top:0"><div class="t">${I('flag')}<span>${esc(f.title)}</span></div>${S.aiOn ? `<div class="sg"><b>AI suggests:</b> ${esc(f.sug)}</div>` : `<div class="why"><b>Open question:</b> ${esc(f.why)}</div>`}</div>
+    <div class="fld mt12"><div class="lb">Your reason</div><div class="chips">${f.presets.map(p => `<button class="chip" data-act="preset" data-id="${p.id}" aria-pressed="${df.pid === p.id}">${esc(p.l)}</button>`).join('')}</div>
+      <textarea class="ta mt8" id="dreason" data-model="dreason" aria-label="Reason" placeholder="Write it for the citizen, in plain words">${esc(df.en)}</textarea><div class="help">The citizen reads this in their letter. Write it for them, not for the system.</div></div>
+    <div class="fld"><label for="drule">Rule that supports it</label><select class="sel" id="drule" data-act="drule"><option value="">Choose the rule…</option>${rules.map(r => `<option ${df.rule === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}<option ${df.rule === other ? 'selected' : ''}>${other}</option></select></div>
+    <ul class="vlist" id="dval"><li class="${okLen ? 'on' : ''}">${I('check')}Reason written (at least 20 characters)</li><li class="${okRule ? 'on' : ''}">${I('check')}Rule chosen</li></ul>
+    <div class="banner info mt12">${I('log')}<span>Saved in the audit log with your name and the time. Overrides are reviewed by the quality team to improve the rules. They are never used to rate you.</span></div></div>
+  <div class="df"><button class="b sec" data-act="closeDrawer">Cancel</button><button class="b" id="dconfirm" data-act="drawerOk" ${okLen && okRule ? '' : 'disabled'}>${S.aiOn ? 'Confirm override' : 'Save assessment'}</button></div></aside>`;
+}
+</script>
+<script>
+/* =====================================================================
+   SCREENS · Ask the citizen for missing information (deadline, channels, preview)
+   ===================================================================== */
+const CHLIST = [['app','Online account','laptop'],['sms','SMS, no links','phone'],['email','Email','mail'],['post','Post','mail'],['caiss','Call from CAISS','hand']];
+const askChosen = () => ASKABLE.filter(x => S.ask.items[x.id]);
+const askChannels = () => CHLIST.filter(x => S.ask.ch[x[0]]);
+function askBody(lang){
+  const c = C(), es = lang === 'es', items = askChosen(), dl = deadlineDate(), many = items.length > 1;
+  const chs = S.ask.ch;
+  const T = es ? {
+    hi:`Hola, ${c.first}:`,
+    p: many ? 'Para terminar de tramitar tu solicitud del Ingreso Mínimo Vital necesitamos estos documentos. Solo pedimos lo que no podemos conseguir nosotros.' : 'Para terminar de tramitar tu solicitud del Ingreso Mínimo Vital necesitamos un documento más. Solo pedimos lo que no podemos conseguir nosotros.',
+    why:'Por qué', where:'Dónde conseguirlo', rule:'Norma',
+    by:`Tráelo o envíalo antes del <b>${fdlEs(dl)}</b> (${S.ask.days} días hábiles). Si no llegas a tiempo, llama al 020 o acude a tu oficina CAISS antes de esa fecha y te ayudaremos. No cerraremos tu solicitud sin que antes una persona la revise.`,
+    clk:'El plazo que tenemos para resolver queda en pausa hasta que recibamos el documento.',
+    help:'¿Necesitas ayuda? Llama al 020 (gratis) o acude a tu oficina CAISS.',
+    via:(chs.post ? 'Te enviamos esta carta por correo postal. ' : '') + (chs.sms ? 'También te enviamos un SMS, sin enlaces. ' : '') + (chs.caiss ? 'Tu oficina CAISS te llamará por teléfono.' : ''),
+    h:'Necesitamos un documento para tu solicitud', proto:'Carta de prototipo · datos inventados · no es un documento oficial'
+  } : {
+    hi:`Hello, ${c.first},`,
+    p: many ? 'To finish your Ingreso Mínimo Vital application we need these documents. We only ask for what we cannot get ourselves.' : 'To finish your Ingreso Mínimo Vital application we need one more document. We only ask for what we cannot get ourselves.',
+    why:'Why', where:'Where to get it', rule:'Rule',
+    by:`Please bring or send it by <b>${fdl(dl)}</b> (${S.ask.days} working days). If you cannot make it, call 020 or visit your CAISS office before that date and we will help. We will not close your application without a person looking at it first.`,
+    clk:'The time we have to decide is paused until we receive the document.',
+    help:'Need help? Call 020 (free) or visit your CAISS office.',
+    via:(chs.post ? 'We are sending this letter by post. ' : '') + (chs.sms ? 'We also sent a text message, without links. ' : '') + (chs.caiss ? 'Your CAISS office will call you.' : ''),
+    h:'We need one document for your application', proto:'Prototype letter · invented data · not an official document'
+  };
+  const list = items.length ? items.map(x => `<div class="sec"><div class="k">${esc(es ? x.es : x.t)}</div><p>${T.why}: ${esc(es ? x.whyEs : x.why)}</p><p>${T.where}: ${esc(es ? x.whereEs : x.where)}. <span style="color:#7a7173">${T.rule}: ${esc(x.rule)}</span></p></div>`).join('')
+    : `<div class="sec"><p style="color:#8A8082">${es ? 'Elige al menos un documento para ver el mensaje.' : 'Choose at least one document to see the message.'}</p></div>`;
+  return `<div class="paper"><div class="lh"><div><b>Seguridad Social · INSS Madrid</b><div style="font-size:12px;color:#7a7173">Ref. ${c.ref}</div></div><div style="font-size:12px;color:#7a7173;text-align:right">${es ? fdnEs(D(S.day)) : fdn(D(S.day))}<br>${esc(c.name.split(' & ')[0])}</div></div>
+    <h3>${T.h}</h3><p>${T.hi}</p><p>${T.p}</p>${list}
+    <div class="sec"><p>${T.by}</p><p>${T.clk}</p></div>
+    ${T.via.trim() ? `<div class="sec"><p>${T.via}</p></div>` : ''}
+    <div class="sec"><div class="k">${es ? '¿Necesitas ayuda?' : 'Need help?'}</div><p>${T.help}</p></div><div class="foot">${T.proto}</div></div>`;
+}
+function smsText(lang){
+  const es = lang === 'es', n = askChosen().length, dl = deadlineDate(), ch = S.ask.ch;
+  if (es) return `IMV: necesitamos ${n || 1} documento${n > 1 ? 's' : ''} más para tu solicitud. ${ch.post ? 'Te hemos enviado los detalles por correo.' : ch.app ? 'Los detalles están en tu cuenta en línea.' : 'Llama al 020 para los detalles.'} Plazo: ${fdnEs(dl)}. Dudas: llama al 020.`;
+  return `IMV: we need ${n || 1} more document${n > 1 ? 's' : ''} for your application. ${ch.post ? 'Details are in the letter we posted.' : ch.app ? 'Details are in your online account.' : 'Call 020 for details.'} Deadline: ${fdn(dl)}. Questions: call 020.`;
+}
+SCREENS.ask = {
+  name:'Ask for information', group:'Ask the citizen',
+  note:{req:'Asking the citizen for missing information, with a deadline.',
+    why:'The list only offers documents the State cannot get itself (Ley 19/2021, art. 21.8), and says why each one is needed. The deadline is a date, not a number of days: 10 working days is the minimum (Ley 39/2015, art. 68). The procedure is suspended while the document is missing, for at most 3 months (Ley 19/2021, art. 28.4), and the 30-day clock pauses (Ley 39/2015, art. 22.1.a). Channels follow the person: Rosa has no digital ID, so post, an SMS without links and a call from CAISS come first. Nothing closes by itself.',
+    tip:'Add or remove a document, change the days (the minimum is 10) and switch the preview to Spanish. Then send the request.'},
+  render(){
+    const c = C(), a = S.ask, sent = a.sent, dl = deadlineDate(), n = askChosen().length, nch = askChannels().length, dis = sent ? 'disabled' : '';
+    const items = ASKABLE.map(x => `<label class="askit ${a.items[x.id] ? 'on' : ''}"><input type="checkbox" data-act="askItem" data-id="${x.id}" ${a.items[x.id] ? 'checked' : ''} ${dis}><span class="tx"><b>${esc(x.t)}${(c.askDefault || []).includes(x.id) ? '<span class="tag urgent">Needed for the open check</span>' : ''}</b><span class="d">${esc(x.why)}</span><span class="d">Rule: ${esc(x.rule)} · Where to get it: ${esc(x.where)}</span></span></label>`).join('');
+    const chips = CHLIST.map(x => `<button class="chip row" data-act="askCh" data-v="${x[0]}" aria-pressed="${!!a.ch[x[0]]}" ${dis}>${I(x[2])}${x[1]}</button>`).join('');
+    return `<div class="pg">${pageHead([{t:'Queue', go:'queue'},{t:c.ref, go:'case'},{t:'Ask'}], 'Ask the citizen for information', 'Only what is missing, with a deadline and the reason for each document')}
+    <div class="pg-b">${sent ? `<div class="banner green">${I('check')}<span class="sp"><b>Request sent on ${fd(D(a.sentDay || S.day))}.</b> The form below is a record of what was sent.</span></div>` : ''}
+    ${c.ch === 'person' && !sent ? `<div class="banner info">${I('hand')}<span class="sp"><b>${esc(c.first)} has no digital ID.</b> Post and a call from CAISS Alcalá are on by default. Her SMS has no links.</span></div>` : ''}
+    <div class="cols"><div>
+      <div class="card"><h2>${I('doc')}What is missing<span class="sp"></span><span class="xs">only what the State cannot get itself</span></h2>${items}</div>
+      <div class="card"><h2>${I('cal')}Deadline</h2><div class="row wrapr" style="gap:18px"><div class="stepper"><button data-act="askDays" data-v="-1" aria-label="One day less" ${a.days <= 10 || sent ? 'disabled' : ''}>${I('minus')}</button><output aria-live="polite">${a.days}</output><span class="small">working days</span><button data-act="askDays" data-v="1" aria-label="One day more" ${a.days >= 30 || sent ? 'disabled' : ''}>${I('plus')}</button></div><div><div class="xs">Deadline</div><b style="font-size:16px">${fdl(dl)}</b></div></div>
+        <p class="small mt8 mb0">At least 10 working days (Ley 39/2015, art. 68). The procedure is suspended while the document is missing, for at most 3 months (Ley 19/2021, art. 28.4), and our 30-day clock pauses with it (Ley 39/2015, art. 22.1.a). A reminder goes out 3 days before. The case never closes by itself.</p></div>
+      <div class="card"><h2>${I('send')}How we send it</h2><div class="chips" role="group" aria-label="Channels">${chips}</div><div class="help xs mt8">SMS and email are only used if ${esc(c.first)} gave a number or an address on the form. Messages never contain links.</div></div>
+    </div><div>
+      <div class="card"><h2>${I('mail')}Message preview<span class="sp"></span><div class="segm" role="group" aria-label="Language"><button data-act="askLang" data-v="en" aria-pressed="${a.lang === 'en'}">EN</button><button data-act="askLang" data-v="es" aria-pressed="${a.lang === 'es'}">ES</button></div></h2><div id="askPrev">${askBody(a.lang)}</div></div>
+      ${a.ch.sms ? `<div class="card"><h2>${I('phone')}SMS (no links)</h2><div class="sms" id="askSms">${esc(smsText(a.lang))}</div></div>` : ''}
+      <div class="card pink"><h2>${I('shield')}We will not ask for</h2><ul class="pts"><li>Income, savings, padrón, civil registry, unemployment benefit or Seguridad Social data: we check them ourselves (art. 21.8).</li><li>Anything ${esc(c.first)} already sent.</li><li>A new application form.</li></ul></div>
+    </div></div></div>
+    <div class="pg-f">${!sent && (!n || !nch) ? `<span class="small" style="color:var(--a-amber);font-weight:700;display:flex;gap:7px;align-items:center">${I('alert')}${!n ? 'Choose at least one document.' : 'Choose at least one channel.'}</span>` : `<span class="small">${sent ? 'Sent.' : 'Sends '+n+' request'+(n > 1 ? 's' : '')+' by '+askChannels().map(x => x[1]).join(', ')+'.'}</span>`}<span class="sp"></span>
+      <button class="b sec" data-go="case">Back to the case</button>
+      ${sent ? `<button class="b" data-go="${S.replied ? 'reply' : 'asked'}">See status${I('right')}</button>` : `<button class="b" data-act="sendAsk" ${n && nch ? '' : 'disabled'}>${I('send')}Send request and pause the clock</button>`}</div></div>`;
+  }
+};
+SCREENS.asked = {
+  name:'Waiting for the citizen', group:'Ask the citizen',
+  note:{req:'Asking the citizen for missing information, with a deadline.',
+    why:'The case does not disappear. It stays in the queue as "Waiting for citizen" with its clock paused, a reminder is planned, and when the deadline passes a person looks at the case and decides what to do. It is never closed automatically.',
+    tip:'Press "Simulate" to jump to Monday 7 December, when Rosa brings the certificate to CAISS.'},
+  render(){
+    const c = C(), a = S.ask, dl = deadlineDate(), sd = D(a.sentDay || S.day), rep = S.replied, names = askChosen().map(x => x.t);
+    const chs = askChannels().map(x => x[1]).join(', ');
+    const dot = (ic) => `<span class="dot">${ic ? I(ic) : ''}</span>`;
+    const tl = `<ol class="tl">
+      <li class="done">${dot('check')}<b>Request sent</b><div class="d">${fd(sd)} · by ${esc(c.user.name)}</div><div class="x">${esc(names.join('; ') || 'Documents')} · ${esc(chs)}</div></li>
+      <li class="${rep ? 'done' : 'cur'}">${dot(rep ? 'check' : '')}<b>${rep ? esc(c.first)+' replied' : 'Waiting for '+esc(c.first)}</b><div class="d">${rep ? esc(c.reply ? c.reply.what : 'Information received') : 'Deadline '+fdl(dl)+' ('+a.days+' working days). The 30-day clock is paused.'}</div></li>
+      <li class="${rep ? 'done' : ''}">${dot(rep ? 'check' : '')}<b>Reminder · ${fd(addDays(dl, -3))}</b><div class="d">${rep ? 'Not needed: the reply came first.' : (c.paper ? 'An SMS without links, and a task for '+esc(N.carmen)+' at CAISS Alcalá to call '+esc(c.first)+'.' : 'An SMS without links and an email.')}</div></li>
+      <li>${dot('')}<b>If nothing arrives by ${fd(dl)}</b><div class="d">A person looks at the case again and decides what to do. It is never closed automatically.</div></li></ol>`;
+    return `<div class="pg">${pageHead([{t:'Queue', go:'queue'},{t:c.ref, go:'case'},{t:'Status'}], rep ? 'Reply received' : 'Waiting for '+esc(c.first), 'Request sent '+fd(sd)+' · deadline '+fd(dl), `<span class="badge ${rep ? 'green' : 'gray'}">${I(rep ? 'check' : 'pause')}${rep ? 'Clock running again' : 'Clock paused'}</span>`)}
+    <div class="pg-b"><div class="cols"><div><div class="card"><h2>${I('clock')}Where this stands</h2>${tl}</div></div><div>
+      ${rep ? `<div class="card green"><h2>${I('check')}Received</h2><p class="small mb0">${esc(c.reply ? c.reply.what : 'The information arrived')}. Open the case to see the check turn green.</p></div>` : `<div class="card gold"><h2>${I('spark')}Demo</h2><p class="small">In the real system this happens when ${c.paper ? 'a CAISS agent scans the document' : 'the citizen uploads it'}. The button jumps to ${c.reply ? fd(D(c.reply.when))+' at '+c.reply.time : 'the reply'}.</p><button class="b full" data-act="simReply">${I('doc')}Simulate: ${esc(c.reply ? c.first+' brings the document' : 'the citizen replies')}</button></div>`}
+      <div class="card"><h2>${I('queue')}Meanwhile</h2><ul class="pts"><li>In the queue the case shows "Waiting for citizen" and sinks below the cases that need you.</li><li>The decision stays closed until the information arrives, or the deadline passes and you look at the case again.</li>${c.paper ? `<li>${esc(N.carmen)} at CAISS Alcalá has a task to call ${esc(c.first)} if she has questions.</li>` : ''}</ul></div></div></div></div>
+    <div class="pg-f"><span class="sp"></span><button class="b sec" data-go="queue">Back to the queue</button>${rep ? `<button class="b" data-go="reply">Open the case${I('right')}</button>` : ''}</div></div>`;
+  }
+};
+SCREENS.reply = {
+  name:'Document received', group:'Ask the citizen',
+  note:{req:'Every requirement checked against official data, with the source shown.',
+    why:'The new document becomes a source, shown as a badge next to the check it resolves, and the clock restarts. Nothing else on the case changes. The decision opens because nothing is left to wait for.',
+    tip:'Look at the address check: it is green and cites the padrón certificate. Then go to the decision.'},
+  render(){
+    const c = C();
+    if (!S.replied) return `<div class="pg">${pageHead([{t:'Queue', go:'queue'},{t:c.ref}], 'Nothing received yet', '')}<div class="pg-b"><div class="card center"><p>The citizen has not replied yet.</p><button class="b" data-go="asked">See status</button></div></div></div>`;
+    const banner = `<div class="banner green">${I('check')}<span class="sp"><b>${esc(c.reply ? c.reply.what : 'Information received')}.</b> ${c.paper ? esc(N.carmen)+' scanned it and attached it to the case. ' : ''}The 30-day clock restarted. The check below is now met.</span></div>`;
+    return caseView(banner);
+  }
+};
+</script>
+<script>
+/* =====================================================================
+   SCREENS · Decision (refusals need a ground, the rule and a plain reason) and letter
+   ===================================================================== */
+function decChecks(){
+  const d = S.dec, a = [];
+  a.push([!!d.type, 'A decision is chosen']);
+  if (d.type === 'refuse'){
+    a.push([!!d.ground && (d.ground !== 'other' || d.ruleOther.trim().length >= 6), 'A ground and the rule that supports it']);
+    a.push([d.reason.trim().length >= 20, 'The reason in plain words (at least 20 characters)']);
+  }
+  a.push([d.ok, 'You confirm that you read the checks and that the decision is yours']);
+  return a;
+}
+const decValid = () => decChecks().every(x => x[0]) && blockers().length === 0;
+const decValHTML = () => decChecks().map(x => `<li class="${x[0] ? 'on' : ''}">${I('check')}${x[1]}</li>`).join('');
+function calcCard(){
+  const c = C(), e = c.est, n = c.members.length;
+  const rows = [['Guaranteed income, '+n+' '+(n > 1 ? 'people' : 'person')+(e.single ? ' (+22% single parent)' : ''), eur(e.guaranteed)], ['Minus income now', '− '+eur(e.income)]];
+  if (e.supp) rows.push(['Plus child supplement ('+e.kids.map(k => k.n).join(', ')+')', '+ '+eur(e.supp)]);
+  return `<table class="calc">${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td></tr>`).join('')}<tr class="tot"><td>Monthly amount</td><td>${eur(e.total)}</td></tr></table>
+    <p class="xs mt8 mb0">Paid from ${c.fromTxt} (art. 14.1). Asset limit for this household: ${eur0(e.assetLimit)}. Same maths as the citizen app.</p>`;
+}
+function letterPanel(){
+  const c = C(), d = S.dec;
+  const body = d.type ? letterHTML(d.lang) : `<div class="paper center" style="color:#8A8082;padding:40px 24px">Choose a decision to see the letter.</div>`;
+  return `<div id="letterBox">${body}</div>
+    <p class="xs mt8 mb0">${c.paper ? 'Goes by post, plus an SMS without links. '+esc(N.carmen)+' at CAISS Alcalá gets a task to call '+esc(c.first)+' if she has questions.' : 'Goes to the online account, by SMS without links and by email.'}</p>`;
+}
+function refreshDecision(){
+  const v = document.getElementById('decVal'), r = document.getElementById('recBtn2'), l = document.getElementById('letterBox');
+  if (v) v.innerHTML = decValHTML();
+  if (r) r.disabled = !decValid();
+  if (l && S.dec.type) l.innerHTML = letterHTML(S.dec.lang);
+}
+SCREENS.decision = {
+  name(){ return C().mode === 'appeal' ? 'Decision on the appeal' : 'Decision and letter'; }, group:'Decide',
+  note:{req:'A decision step where any refusal needs a written reason and the rule, plus a plain-language letter.',
+    why:'Approving is one choice and one tick. Refusing opens three required fields: the ground, the rule and the reason in plain words. The letter on the right is built from exactly those, with six fixed parts (result, amount, rule, data used, who decided, how to challenge) and it updates as you type. It is the only thing the citizen sees of the decision, so it never says "the algorithm decided".',
+    tip:'Choose Refuse. The Record button stays off until the ground, the rule and the reason are there. Switch the letter between English and Spanish.'},
+  render(){
+    const c = C(), d = S.dec, ap = c.mode === 'appeal', lock = S.done, dis = lock ? 'disabled' : '';
+    const g = grd(d.ground), allMet = getChecks().every(k => k.res === 'ok');
+    const opts = `<div class="opts" role="group" aria-label="Your decision">
+      <button class="opt" data-act="decType" data-v="approve" aria-pressed="${d.type === 'approve'}" ${dis}><span class="rd"></span><span class="tx"><b>${ap ? 'Overturn and approve' : 'Approve'}</b><span>${ap ? 'The data now meets the rules. Payment from '+c.fromTxt+'.' : 'All requirements are met. Payment from '+c.fromTxt+'.'}</span></span></button>
+      <button class="opt" data-act="decType" data-v="refuse" aria-pressed="${d.type === 'refuse'}" ${dis}><span class="rd"></span><span class="tx"><b>${ap ? 'Uphold the first refusal' : 'Refuse'}</b><span>Needs a ground, the rule and a reason in plain words.</span></span></button></div>`;
+    const refBlock = d.type === 'refuse' ? `<div class="card"><h2>${I('ban')}Why you ${ap ? 'uphold the refusal' : 'refuse'}</h2>
+      ${allMet ? `<div class="banner amber">${I('alert')}<span class="sp">Every requirement is met on the data. If you ${ap ? 'uphold the refusal' : 'refuse'} anyway, the reason has to say why.</span></div>` : ''}
+      <div class="fld"><label for="dground">Ground</label><select class="sel" id="dground" data-act="decGround" ${dis}><option value="">Choose a ground…</option>${GROUNDS.map(x => `<option value="${x.id}" ${d.ground === x.id ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select></div>
+      <div class="fld"><label for="drule2">Rule</label>${d.ground === 'other' ? `<input class="tx" id="drule2" data-model="decRuleOther" value="${esc(d.ruleOther)}" placeholder="For example: Ley 19/2021, art. 10.1.a" ${dis}>` : `<div class="ruleshow" id="drule2">${g ? esc(g.rule) : 'Shown when you choose a ground'}</div>`}<div class="help">The citizen gets the ground and the rule in the letter.</div></div>
+      <div class="fld"><label for="dreason2">The reason, in plain words</label><textarea class="ta" id="dreason2" data-model="decReason" placeholder="Write it for the citizen. For example: Your income in 2025 was…" ${dis}>${esc(d.reason)}</textarea><div class="help">No legal jargon. Say which fact led to this. The letter shows it exactly as written.</div></div></div>` : '';
+    const approveBlock = d.type === 'approve' ? `<div class="card"><h2>${I('euro')}What the data gives<span class="sp"></span><span class="tag ok">All checks met</span></h2>${calcCard()}</div>
+      ${c.route === 'fast' ? `<div class="banner info">${I('info')}<span class="sp">Fast-track approvals still need your tick. 1 in 10 is re-checked by a second caseworker (our proposal against automation bias).</span></div>` : ''}` : '';
+    const bl = blockers();
+    const confirm = `<div class="card"><h2>${I('shield')}Before you record</h2>
+      <label class="check"><input type="checkbox" data-act="decOk" ${d.ok ? 'checked' : ''} ${dis}><span>I read the data checks${S.aiOn ? ' and the AI suggestions' : ''}. This decision is mine.</span></label>
+      <div class="fld mt12"><label for="dnote">A personal note in the letter (optional)</label><textarea class="ta" id="dnote" data-model="decNote" style="min-height:64px" placeholder="For example: Call us if anything is unclear." ${dis}>${esc(d.note)}</textarea></div>
+      <ul class="vlist" id="decVal">${decValHTML()}</ul></div>`;
+    const foot = `<div class="pg-f">${bl.length && !lock ? `<span class="small" style="color:var(--a-amber);font-weight:700;display:flex;gap:7px;align-items:center">${I('alert')}${esc(bl[0].t)}</span>` : lock ? `<span class="small" style="color:var(--a-green);font-weight:700;display:flex;gap:7px;align-items:center">${I('check')}Recorded at ${c.decAt}. A recorded decision cannot be edited.</span>` : '<span class="small">Recording sends the letter and writes the audit log.</span>'}<span class="sp"></span>
+      <button class="b sec" data-go="${ap ? 'appeal' : 'case'}">Back</button>
+      ${lock ? `<button class="b" data-go="done">See what happened${I('right')}</button>` : `<button class="b" id="recBtn2" data-act="record" ${decValid() ? '' : 'disabled'}>${I('send')}Record decision and send letter</button>`}</div>`;
+    return `<div class="pg">${pageHead([{t:'Queue', go:'queue'},{t:ap ? c.refA : c.ref, go: ap ? 'appeal' : 'case'},{t:'Decision'}], ap ? 'Decision on the appeal' : 'Decision', c.name+' · '+(ap ? 'a different caseworker from the first decision' : 'you decide, the AI does not'), `<span class="badge">${I('user')}${esc(c.user.name)}</span>`)}
+    <div class="pg-b">${lock ? `<div class="banner green">${I('check')}<span class="sp"><b>Decision recorded.</b> The letter was sent. To correct a mistake, a different caseworker reviews it and the correction is logged.</span></div>` : ''}
+      <div class="cols eq"><div>${opts}${approveBlock}${refBlock}${confirm}</div>
+      <div><div class="card"><h2>${I('mail')}The letter ${esc(c.first)} will get<span class="sp"></span><div class="segm" role="group" aria-label="Language"><button data-act="decLang" data-v="en" aria-pressed="${d.lang === 'en'}">EN</button><button data-act="decLang" data-v="es" aria-pressed="${d.lang === 'es'}">ES</button></div></h2>
+        <div class="ai" style="margin-bottom:10px"><div class="hd">${I('spark')}${S.aiOn ? 'Drafted by the AI · you read it before it goes' : 'AI assist is off · fixed template'}</div><p style="margin:0;font-size:12.5px">${S.aiOn ? 'Written from your decision, the rule and the data used. The six parts are fixed; the AI only words them clearly.' : 'The letter uses the fixed template. The reason is the one you write.'}</p></div>
+        ${letterPanel()}</div></div></div></div>${foot}</div>`;
+  }
+};
+
+/* =====================================================================
+   SCREEN · Decision recorded
+   ===================================================================== */
+SCREENS.done = {
+  name:'Decision recorded', group:'Decide',
+  note:{req:'An audit trail of data checked, AI flags, human decisions and overrides.',
+    why:'Recording does four things at once: it writes the decision with your name, sends the letter, schedules the payment (or opens the review window) and adds sealed entries to the audit log. The screen says what happens next, in the order it happens.',
+    tip:'Open the audit log to see the entries this decision just created.'},
+  render(){
+    const c = C(), d = S.dec, e = c.est, ap = c.mode === 'appeal';
+    if (!S.done) return `<div class="pg">${pageHead([{t:'Queue', go:'queue'},{t:c.ref}], 'No decision recorded yet', '')}<div class="pg-b"><div class="card center"><p>This case has no recorded decision.</p><button class="b" data-go="decision">Go to the decision</button></div></div></div>`;
+    const ok = d.type === 'approve', g = grd(d.ground), rb = fd(reviewBy(c), true);
+    const dot = ic => `<span class="dot">${ic ? I(ic) : ''}</span>`;
+    const head = ok ? (ap ? 'Overturned and approved' : 'Approved') : (ap ? 'First refusal upheld' : 'Refused');
+    const tl = `<ol class="tl">
+      <li class="done">${dot('check')}<b>Decision recorded · ${c.decAt}</b><div class="d">${esc(c.user.name)} · ${fd(D(c.decDate))}</div><div class="x">${ok ? esc(eur(e.total))+' a month from '+esc(c.fromTxt)+'.' : esc(g ? g.t : '')+'. '+esc(g ? (g.id === 'other' ? d.ruleOther : g.rule) : '')+'.'}</div></li>
+      <li class="done">${dot('check')}<b>Letter sent</b><div class="d">${c.paper ? 'By post, and an SMS without links' : 'Online account, SMS without links and email'} · English and Spanish</div></li>
+      ${ok ? `<li class="done">${dot('check')}<b>Payment scheduled</b><div class="d">${esc(eur(e.total))} a month from ${esc(c.fromTxt)}</div></li>` : ''}
+      ${c.paper ? `<li class="cur">${dot('')}<b>Task for ${esc(N.carmen)} · CAISS Alcalá</b><div class="d">Call ${esc(c.first)} if she has questions about the letter.</div></li>` : ''}
+      <li class="${c.paper ? '' : 'cur'}">${dot('')}${ap ? `<b>If ${esc(c.first)} still disagrees</b><div class="d">He can take the decision to the social court (Juzgado de lo Social). The letter tells him to call 020 to learn how and by when.</div>` : `<b>Review window open until ${rb}</b><div class="d">${esc(c.first)} can ask for a review. A different caseworker handles it.</div>`}</li></ol>`;
+    const last = S.audit.slice(-5).reverse().map(x => `<div class="doc"><span class="ib">${I({hum:'user', sys:'laptop', ai:'spark'}[x.a])}</span><span class="sp"><b>${esc(x.act)}</b><span>${x.t.slice(11)} · ${esc(x.who)}</span></span></div>`).join('');
+    return `<div class="pg">${pageHead([{t:'Queue', go:'queue'},{t:ap ? c.refA : c.ref}], 'Decision recorded', c.name+' · '+head, `<span class="badge green">${I('check')}Closed</span>`)}
+    <div class="pg-b"><div class="cols"><div><div class="card"><div class="okbig ${ok ? '' : 'no'}">${I('check')}</div><h2 style="justify-content:center;font-size:17px">${head}</h2><p class="small center mb8">The letter is on its way. Nothing else is needed from you.</p></div>
+      <div class="card"><h2>${I('clock')}What happens now</h2>${tl}</div></div>
+      <div><div class="card"><h2>${I('log')}Just added to the audit log</h2>${last}<div class="row mt12"><button class="b sm sec" data-go="audit">${I('log')}Open the audit log</button></div></div>
+      <div class="card pink"><h2>${I('shield')}Why this is safe to rely on</h2><ul class="pts"><li>A named person decided. The AI only summarised, flagged and drafted.</li><li>${Object.keys(S.flags).length ? 'Every flag you answered and every override is in the log, with the reason.' : 'Every data check and every AI action is in the log.'}</li>${c.route === 'fast' && ok && !ap ? '<li>1 in 10 fast-track approvals is re-checked by a second caseworker.</li>' : ''}<li>The citizen can ask for the case audit on request (AI Act art. 86).</li></ul></div></div></div></div>
+    <div class="pg-f"><span class="sp"></span><button class="b sec" data-act="restart">Restart this case</button><button class="b" data-go="queue">Back to the queue${I('right')}</button></div></div>`;
+  }
+};
+</script>
+<script>
+/* =====================================================================
+   SCREEN · Appeal review (a different caseworker, AI-written appeals, citation check)
+   ===================================================================== */
+SCREENS.appeal = {
+  name:'Appeal review', group:'Review an appeal',
+  note:{req:'Appeals handled by a different caseworker.',
+    why:'The system blocks the person who made the first decision and anyone who touched the case, and says so on screen. A long, AI-written appeal is summarised into five points, but the full text stays attached and a person can read it. Length, style and AI use are never signals. Citations that cannot be matched are ignored, not held against the citizen. The review starts from scratch: the data is re-run with current figures (art. 11.5).',
+    tip:'Read the five points, open the citation check, then press "Re-run the data checks". The income check changes and the decision opens.'},
+  render(){
+    const c = C(), ap = c.appeal, cks = getChecks(), bl = blockers(), rerun = S.rerun;
+    const due = addDays(D(c.appealRec), 30), left = dayDiff(D(S.day), due);
+    const ai = !S.aiOn ? `<div class="ai off"><div class="hd">${I('spark')}AI assist is off<span class="sp"></span></div><p>No summary or citation check. Read the appeal below. The excerpt is the opening of the 4,312 words.</p><div class="exc open">${ap.excerpt}</div><button class="b sm sec mt8" data-act="aiOn">Turn AI assist on</button></div>`
+      : `<div class="ai"><div class="hd">${I('spark')}AI summary of the appeal<span class="sp"></span><span class="tag ai">Suggestion · you decide</span></div>
+        <p>4,312 words, summarised in 5 points. The full text stays attached.</p><ol class="pts">${ap.points.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+        <details><summary>What the AI did not use</summary><ul><li>The length, the wording or the style of the text.</li><li>Whether the text looks AI-written. It does not detect that, and it would not count against ${esc(c.first)} if it did.</li><li>Name, nationality, postcode or anything from other people's cases.</li></ul></details>
+        <div class="row mt8"><button class="b sm sec" data-act="exc">${S.excOpen ? 'Hide the opening' : 'Read the opening of the text'}</button><button class="b sm ghost" data-act="toast" data-arg="Opens the full 4,312-word text (not part of the prototype)">Open the full text</button></div>
+        ${S.excOpen ? `<div class="exc open mt8">${ap.excerpt}</div>` : ''}
+        <div class="guard">${I('lock')}The AI never decides the appeal. A different person does.</div></div>`;
+    const cites = S.aiOn ? `<div class="card"><h2>${I('scale')}Legal citations<span class="sp"></span><span class="tag ai">AI checked · 4 citations</span><button class="b sm ghost" data-act="cites" aria-expanded="${S.showCites}">${S.showCites ? 'Hide' : 'Show'}</button></h2>
+      ${S.showCites ? ap.cites.map(x => `<div class="cite"><span class="${x[1] ? 'ok' : 'no'}">${I(x[1] ? 'check' : 'alert')}</span><span><b>${esc(x[0])}</b><br><span class="small">${esc(x[2])}</span></span></div>`).join('') : ''}
+      <p class="xs mt8 mb0">Matched against the consolidated BOE text and the case-law database. Citations that cannot be matched are ignored. They are not held against ${esc(c.first)}: many people use AI tools to write appeals and get citations wrong.</p></div>` : '';
+    const foot = `<div class="pg-f">${bl.length ? `<span class="small" style="color:var(--a-amber);font-weight:700;display:flex;gap:7px;align-items:center">${I('alert')}Before you decide: ${esc(bl[0].t)}</span>` : `<span class="small" style="color:var(--a-green);font-weight:700;display:flex;gap:7px;align-items:center">${I('check')}Everything is re-checked. Ready to decide.</span>`}<span class="sp"></span>
+      ${rerun ? '' : `<button class="b" data-act="rerun">${I('swap')}Re-run the data checks</button>`}
+      <button class="b ${rerun ? '' : 'sec'}" data-go="decision" ${bl.length ? 'disabled' : ''}>Go to decision${I('right')}</button></div>`;
+    return `<div class="pg">${pageHead([{t:'Queue', go:'queue'},{t:'Appeals', go:'queue'},{t:c.refA}], 'Appeal review', 'Request for review of a refusal · reviewed from scratch', `<button class="b sm sec" data-go="audit">${I('log')}Audit trail</button>`)}
+    <div class="pg-b"><div class="banner green">${I('shield')}<span class="sp"><b>Conflict check passed.</b> You are not the person who made the first decision (${esc(c.first_by)}) and you have no earlier actions on this case. The system assigned it to you and cannot assign it to ${esc(c.first_by)}.</span></div>
+    <div class="chead"><div class="who"><div class="tags"><span class="tag appeal">${I('scale')}Appeal</span><span class="tag hold">${I('laptop')}Filed online</span></div><h1>${esc(c.name)}</h1><div class="meta"><span class="ref">${c.refA}</span><span>First decision ${c.ref}</span><span>${I('pin')}${esc(c.addr)}</span></div></div>
+      <div class="clock"><div class="k">Appeal filed</div><div class="v">${esc(c.appealAt)}</div><div class="k">Our target to answer (30 days)</div><div class="v">${fd(due)} <span class="due ${left <= 7 ? 'soon' : 'ok'}">${left} days left</span></div></div></div>
+    <div class="cols"><div>
+      <div class="card"><h2>${I('ban')}The first decision<span class="sp"></span><span class="xs">${esc(c.firstAt)} · ${esc(c.first_by)}</span></h2><p class="small" style="color:var(--a-ink);margin:0 0 6px"><b>Refused.</b> Ground: ${esc(c.orig.ground)}. Rule: ${esc(c.orig.rule)}.</p><p class="small mb0">${esc(c.orig.reason)}</p></div>
+      <div class="card"><h2>${I('shield')}Requirements checked again<span class="sp"></span>${rerun ? `<span class="tag ok">Re-run ${fd(D(S.day))}</span>` : `<span class="tag urgent">Showing the first decision's data</span>`}</h2>
+        ${rerun ? '' : `<div class="banner amber">${I('alert')}<span class="sp">These checks are the ones from 2 Nov. Re-run them with today's data before you decide.</span></div>`}
+        ${cks.map(checkRow).join('')}</div>
+      <div class="card"><h2>${I('doc')}Documents</h2>${c.docs.map(d => `<div class="doc"><span class="ib">${I(d.ic)}</span><span class="sp"><b>${esc(d.t)}</b><span>${esc(d.d)}</span></span>${d.open ? `<button class="b sm sec" data-act="toast" data-arg="Opens the original document (demo)">Open original</button>` : ''}</div>`).join('')}</div>
+    </div><div>${ai}${cites}${rerun ? estCard() : ''}</div></div></div>${foot}</div>`;
+  }
+};
+
+/* =====================================================================
+   SCREEN · Audit log (data checked, AI flags, human decisions, overrides) and who viewed the case
+   ===================================================================== */
+const AFILTERS = [['all','All'],['data','Data checked'],['ai','AI'],['human','Human decisions'],['override','Overrides'],['access','Access'],['system','System']];
+const A_ICON = {hum:'user', sys:'laptop', ai:'spark'}, A_LBL = {hum:'Person', sys:'System', ai:'AI'};
+function auditRows(){
+  const out = []; let prev = '';
+  S.audit.forEach(e => { prev = seal(prev+'|'+e.t+'|'+e.who+'|'+e.act+'|'+e.d); out.push(Object.assign({}, e, {seal:prev})); });
+  return out;
+}
+const aMatch = (e, f) => f === 'all' || (f === 'human' ? (e.kind === 'human' || e.kind === 'override') : e.kind === f);
+function auditRow(e){
+  return `<div class="arow ${e.kind === 'override' ? 'ovr' : ''}"><div class="tm">${fd(D(e.t))}<br>${e.t.slice(11)}</div>
+    <div><span class="actor ${e.a}">${I(A_ICON[e.a])}${A_LBL[e.a]}</span><div class="xs mt4">${esc(e.who)}</div></div>
+    <div class="what"><b>${esc(e.act)}</b><div class="d">${esc(e.d)}</div>${e.ro ? `<div class="ro">${esc(e.ro)}</div>` : ''}<div class="pu">Purpose: ${esc(e.pu)}</div></div>
+    <div class="seal" title="Each seal includes the one before it. Changing an old entry would break every seal after it.">#${e.seal}</div></div>`;
+}
+SCREENS.audit = {
+  name:'Audit log', group:'Accountability',
+  note:{req:'An audit trail of data checked, AI flags, human decisions and overrides.',
+    why:'One append-only list, with an actor chip so you can tell a person from the system from the AI at a glance. Each entry shows what happened, which data it used and why (the purpose). Overrides carry the reason given to the citizen. Each entry has a seal that includes the one before it, so editing an old entry would break every seal after it. A second tab lists every person who opened the case, for GDPR accountability.',
+    tip(){ return S.sc === 'D' ? 'Filter by "Overrides" to see the reason and the rule you gave for the household flag.' : 'Filter by "AI" to see everything the AI did, then open the "Who viewed this case" tab.'; }},
+  render(){
+    const c = C(), rows = auditRows(), tab = S.atab, f = S.afilter;
+    const shown = rows.filter(e => aMatch(e, f));
+    const cnt = k => rows.filter(e => aMatch(e, k)).length;
+    const nh = rows.filter(e => e.a === 'hum').length, na = rows.filter(e => e.a === 'ai').length;
+    const chips = AFILTERS.map(x => `<button class="chip" data-act="afilter" data-v="${x[0]}" aria-pressed="${f === x[0]}">${x[1]} <span class="xs">${cnt(x[0])}</span></button>`).join('');
+    const log = `<div class="afil" role="group" aria-label="Filter the log">${chips}</div><div class="alog">${shown.length ? shown.map(auditRow).join('') : '<div class="card center muted" style="margin:0;border:0">Nothing in this filter yet.</div>'}</div>`;
+    const acc = rows.filter(e => e.kind === 'access' || e.a === 'ai');
+    const viewers = `<table class="qt"><thead><tr><th>When</th><th>Who</th><th>What they did</th><th>Purpose</th></tr></thead><tbody>${acc.map(e => `<tr><td>${fd(D(e.t))} · ${e.t.slice(11)}</td><td><b>${esc(e.who)}</b></td><td>${esc(e.act)}<div class="sm">${esc(e.d)}</div></td><td>${esc(e.pu)}</td></tr>`).join('')}</tbody></table><p class="xs mt12">Every time a person or the AI reads this case, the desk records who, when, what it did and why. ${esc(c.first)} can ask for this list. Access is only for people who work on the case.</p>`;
+    return `<div class="pg">${pageHead([{t:'Queue', go:'queue'},{t:c.mode === 'appeal' ? c.refA : c.ref, go: c.mode === 'appeal' ? 'appeal' : 'case'},{t:'Audit log'}], 'Audit log', c.name+' · '+rows.length+' entries · '+nh+' by people · '+na+' by the AI', `<button class="b sm sec" data-act="toast" data-arg="Demo: the real desk gives a signed PDF and CSV. The citizen can ask for it (AI Act art. 86, GDPR art. 15).">${I('down')}Export</button>`)}
+    <div class="pg-b"><div class="banner info">${I('lock')}<span class="sp"><b>Append-only.</b> Nobody can edit or delete an entry. We propose keeping the log for the life of the case plus 4 years. The AI Act asks deployers for at least 6 months (art. 26(6)).</span></div>
+      <div class="segm mb8" role="group" aria-label="Log view"><button data-act="atab" data-v="case" aria-pressed="${tab === 'case'}">Case log</button><button data-act="atab" data-v="views" aria-pressed="${tab === 'views'}">Who viewed this case</button></div>
+      <div class="mt8">${tab === 'case' ? log : viewers}</div></div>
+    <div class="pg-f"><span class="small">Each seal includes the one before it.</span><span class="sp"></span><button class="b sec" data-go="${S.done ? 'done' : (c.mode === 'appeal' ? 'appeal' : 'case')}">Back to the case</button><button class="b" data-go="queue">Back to the queue</button></div></div>`;
+  }
+};
+
+/* =====================================================================
+   SCREEN · About this AI (what it does, what it never does, where it can be wrong)
+   ===================================================================== */
+SCREENS.about = {
+  name:'About this AI', group:'Accountability',
+  note:{req:'Clearly marked as suggestions for the human. (AI Act art. 13: tell the people who use the system what it does and where it stops.)',
+    why:'A caseworker has to know what the AI is for, what it ignores and where it can be wrong before trusting any suggestion. This page is the plain-language version of a model card, one click from every screen. The last card lists duties INSS has before launch. They are not screens, but they are part of using a high-risk system.',
+    tip:'Compare "What it never does" with the dashed gold panels on the case screen.'},
+  render(){
+    const li = a => '<ul class="pts">'+a.map(x => `<li>${x}</li>`).join('')+'</ul>';
+    return `<div class="pg">${pageHead([{t:'Queue', go:'queue'},{t:'About this AI'}], 'About this AI', 'What it does, what it never does and where it can be wrong', `<span class="badge gray">${I('info')}Treated as a high-risk system (AI Act, Annex III 5(a))</span>`)}
+    <div class="pg-b"><div class="grid2">
+      <div class="card"><h2>${I('spark')}What it does</h2>${li(['Writes a short summary of the case, with the 8 checks it is based on.','Raises a flag only when a specific fact needs a person, and shows the reason and the evidence with its source.','Reads long documents (a court ruling, an appeal) and points to the pages. The original always stays attached.','Drafts the plain-language letter from your decision. The six parts are fixed.','Checks legal citations in an appeal against the BOE text.'])}</div>
+      <div class="card"><h2>${I('ban')}What it never does</h2>${li(['Approve or refuse. A named person decides every case.','Give a risk score, rank people or build a profile.','Use name, nationality, postcode, writing style or anything from other people\'s cases.','Treat a long, AI-written appeal as suspicious. Length, style and AI use are not signals.','Contact a citizen, close a case or start a payment on its own.'])}</div>
+      <div class="card"><h2>${I('alert')}Where it can be wrong</h2>${li(['It can misread legal text or a scanned page. That is why you confirm the court ruling against the original.','It only knows what the official sources and the form say. Data can be old (for example a padrón address). It shows when each source was checked.','A flag is a question, not a verdict. If you disagree, override it with a reason. Overriding is a normal action and is never used to rate you.','It can be too sure of itself. Read the evidence, not the tone.'])}</div>
+      <div class="card"><h2>${I('shield')}Your controls</h2>${li(['<b>AI assist switch</b> in the header: stops summaries, flags and letter drafting. The data checks still run, and the switch being turned off is logged.','<b>Override</b> any flag with a reason and a rule.','<b>Ask the citizen</b> instead of guessing.','<b>Audit log</b> of every check, flag, decision and override, with a seal on each entry.'])}</div>
+      <div class="card"><h2>${I('eye')}What it looked at, and what it ignores</h2><ul class="pts">${LOOKED.map(x => `<li>${esc(x)}</li>`).join('')}<li><b>Ignored:</b> ${esc(NOTUSED)}</li></ul></div>
+      <div class="card pink"><h2>${I('book')}Duties INSS has before launch (not screens)</h2>${li(['Fundamental-rights impact assessment (AI Act art. 27) and registration of the system (art. 26(8)).','Keep the logs for at least 6 months (art. 26(6)). We propose the life of the case plus 4 years.','Train the caseworkers who oversee it (art. 4 and art. 26(2)).','Monitor the system and tell the provider about problems (art. 26(5)).','Tell citizens that AI was used and how (art. 26(11), art. 86). The letters do.'])}</div>
+    </div></div>
+    <div class="pg-f"><span class="sp"></span><button class="b" data-go="queue">Back to the queue</button></div></div>`;
+  }
+};
+</script>
+<script>
+/* =====================================================================
+   ACTIONS · every data-act used by the screens, then events, overlay, scaling, start
+   ===================================================================== */
+function setCase(key){ clearTimers(); S = fresh(key); lastScreen = null; render(false); }
+function openRow(id){
+  const r = QROWS().concat(AROWS()).find(x => x.id === id);
+  if (!r) return;
+  if (!r.key){ toast('Demo: only the four people with a case open here. The other rows show how a full queue looks.'); return; }
+  const other = r.key !== S.sc;
+  if (other) setCase(r.key);
+  go(CASES[r.key].mode === 'appeal' ? 'appeal' : 'case');
+  if (other) toast('Switched to the demo case: '+CASES[r.key].title);
+}
+function refreshDrawer(){
+  const v = document.getElementById('dval'), b = document.getElementById('dconfirm');
+  if (!v || !b) return;
+  const df = S.df, okLen = df.en.trim().length >= 20, okRule = !!df.rule;
+  v.innerHTML = `<li class="${okLen ? 'on' : ''}">${I('check')}Reason written (at least 20 characters)</li><li class="${okRule ? 'on' : ''}">${I('check')}Rule chosen</li>`;
+  b.disabled = !(okLen && okRule);
+}
+function setAI(on){
+  if (S.aiOn === on) return;
+  S.aiOn = on;
+  log('hum', C().user.name, 'human', on ? 'Turned AI assist on' : 'Turned AI assist off', on ? 'Summaries, flags and letter drafting are back on for this case.' : 'Summaries, flags and letter drafting are off for this case. The data checks still run.', 'Human oversight: the stop button (AI Act art. 14(4)(e))');
+  render();
+}
+const ACT = {
+  tab(el){ const v = el.dataset.v; if (v === 'audit'){ go('audit'); return; } S.tab = v; if (S.screen === 'queue') render(); else go('queue'); },
+  filter(el){ S.filter = el.dataset.v; render(); },
+  sort(el){ S.sort = el.dataset.v; render(); },
+  open(el){ openRow(el.dataset.id); },
+  toast(el){ toast(el.dataset.arg); },
+  ai(el){ setAI(!!el.checked); },
+  aiOn(){ setAI(true); },
+  review(el){ openDrawer(el.dataset.id); },
+  flagAgree(el){
+    const f = flagById(el.dataset.id);
+    if (f.noAgree){ toast(f.noAgree); return; }
+    resolveFlag(f.id, 'confirmed', f.presets[0]); render();
+  },
+  reopen(el){
+    const f = flagById(el.dataset.id); delete S.flags[f.id];
+    log('hum', C().user.name, 'human', 'Reopened AI flag: '+f.title, 'The caseworker is changing an earlier answer. The earlier entry stays in the log.', 'Human oversight (AI Act art. 14(4))');
+    render();
+  },
+  closeDrawer(){ S.drawer = null; render(); },
+  preset(el){
+    const f = flagById(S.drawer.id), p = f.presets.find(x => x.id === el.dataset.id);
+    S.df.pid = p.id; S.df.en = p.en; S.df.es = p.es; S.df.rule = p.rule; render();
+  },
+  drule(el){ S.df.rule = el.value; refreshDrawer(); },
+  drawerOk(){
+    const df = S.df, f = flagById(S.drawer.id), en = df.en.trim();
+    if (en.length < 20 || !df.rule) return;
+    const base = f.presets.find(x => x.id === df.pid);
+    const p = {en, es:(base && base.en === en) ? base.es : en, rule:df.rule};
+    resolveFlag(f.id, S.aiOn ? 'overridden' : 'assessed', p);
+    S.drawer = null; render();
+    toast(S.aiOn ? 'Override saved with your reason. It is in the audit log.' : 'Assessment saved in the audit log.');
+  },
+  restart(){ setCase(S.sc); },
+  askItem(el){ S.ask.items[el.dataset.id] = !!el.checked; render(); },
+  askDays(el){ S.ask.days = Math.max(10, Math.min(30, S.ask.days + Number(el.dataset.v))); render(); },
+  askCh(el){ S.ask.ch[el.dataset.v] = !S.ask.ch[el.dataset.v]; render(); },
+  askLang(el){ S.ask.lang = el.dataset.v; render(); },
+  sendAsk(){
+    if (!askChosen().length || !askChannels().length) return;
+    sendAsk(); go('asked'); toast('Request sent. The 30-day clock is paused.');
+  },
+  simReply(){ doReply(); go('reply'); toast('Reply received. The clock restarted.'); },
+  decType(el){ S.dec.type = el.dataset.v; render(); },
+  decGround(el){ S.dec.ground = el.value || null; render(); const g = document.getElementById('dground'); if (g) g.focus(); },
+  decOk(el){ S.dec.ok = !!el.checked; refreshDecision(); },
+  decLang(el){ S.dec.lang = el.dataset.v; render(); },
+  record(){ if (!decValid()) return; recordDecision(); go('done'); },
+  rerun(){ doRerun(); render(); toast('Data checked again. Income now €640 a month (art. 11.5).'); },
+  exc(){ S.excOpen = !S.excOpen; render(); },
+  cites(){ S.showCites = !S.showCites; render(); },
+  afilter(el){ S.afilter = el.dataset.v; render(); },
+  atab(el){ S.atab = el.dataset.v; render(); }
+};
+const MODEL = {
+  dreason(el){ S.df.en = el.value; S.df.es = ''; refreshDrawer(); },
+  decReason(el){ S.dec.reason = el.value; refreshDecision(); },
+  decRuleOther(el){ S.dec.ruleOther = el.value; refreshDecision(); },
+  decNote(el){ S.dec.note = el.value; refreshDecision(); }
+};
+app.addEventListener('click', e => {
+  const el = e.target.closest('[data-go],[data-act]');
+  if (!el || !app.contains(el) || el.matches('input,select,textarea') || el.disabled) return;
+  if (el.dataset.go){ go(el.dataset.go); return; }
+  const f = ACT[el.dataset.act]; if (f) f(el, e);
+});
+app.addEventListener('change', e => {
+  const el = e.target, f = el.dataset && ACT[el.dataset.act];
+  if (f) f(el, e);
+});
+app.addEventListener('input', e => {
+  const f = e.target.dataset && MODEL[e.target.dataset.model];
+  if (f) f(e.target);
+});
+app.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr.go')){ e.preventDefault(); openRow(e.target.dataset.id); }
+});
+
+/* ---------- shell: screen list, demo case buttons, restart, next ---------- */
+document.getElementById('slist').addEventListener('click', e => {
+  const b = e.target.closest('[data-jump]'); if (!b) return;
+  jump(b.dataset.jump); document.body.classList.remove('navopen');
+});
+['L','D','R','J'].forEach(k => document.getElementById('sc'+k).addEventListener('click', () => setCase(k)));
+document.getElementById('restart').addEventListener('click', () => setCase(S.sc));
+document.getElementById('nextBtn').addEventListener('click', () => {
+  const f = FLOW[S.sc], i = f.indexOf(S.screen);
+  if (i < 0){ jump(f[1]); return; }
+  if (!f[i+1]){ toast('That was the last screen.'); return; }
+  jump(f[i+1]);
+});
+document.getElementById('navBtn').addEventListener('click', () => document.body.classList.toggle('navopen'));
+
+/* ---------- research and notes overlay ---------- */
+const ov = document.getElementById('ov'); let ovFrom = null;
+function openOv(){ ovFrom = document.activeElement; ov.classList.add('show'); document.getElementById('ovClose').focus(); }
+function closeOv(){ ov.classList.remove('show'); if (ovFrom && ovFrom.focus) ovFrom.focus(); }
+document.getElementById('notesBtn').addEventListener('click', openOv);
+document.getElementById('ovClose').addEventListener('click', closeOv);
+ov.addEventListener('click', e => { if (e.target === ov) closeOv(); });
+function applyNamesToOverlay(){
+  document.querySelectorAll('[data-n]').forEach(s => { s.textContent = N[s.dataset.n.replace(/\d$/, '')]; });
+  ['Pablo','Elena','Carmen'].forEach(k => { const i = document.getElementById('nm'+k); if (i) i.value = N[k.toLowerCase()]; });
+}
+document.getElementById('nmSave').addEventListener('click', e => {
+  const v = k => document.getElementById('nm'+k).value.trim();
+  const nn = {pablo:v('Pablo'), elena:v('Elena'), carmen:v('Carmen')};
+  Object.keys(nn).forEach(k => { if (nn[k]) N[k] = nn[k]; });
+  try { localStorage.setItem('imvA2names', JSON.stringify(N)); } catch(err){}
+  CASES = mkCases(); applyNamesToOverlay(); setCase(S.sc);
+  const b = e.currentTarget; b.textContent = 'Applied'; setTimeout(() => { b.textContent = 'Apply names'; }, 1800);
+});
+document.getElementById('copyRow').addEventListener('click', e => {
+  const btn = e.currentTarget, node = document.getElementById('rowTxt'), txt = node.textContent.trim();
+  const done = ok => { btn.textContent = ok ? 'Copied' : 'Press Ctrl+C'; setTimeout(() => { btn.textContent = 'Copy'; }, 2000); };
+  const sel = () => { const r = document.createRange(); r.selectNodeContents(node); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+  const fallback = () => { sel(); let ok = false; try { ok = document.execCommand('copy'); } catch(err){} done(ok); };
+  try { navigator.clipboard.writeText(txt).then(() => done(true), fallback); } catch(err){ fallback(); }
+});
+
+/* ---------- recording view, Esc, scaling ---------- */
+document.getElementById('recBtn').addEventListener('click', () => { document.body.classList.add('rec'); fit(); });
+document.getElementById('exitRec').addEventListener('click', () => { document.body.classList.remove('rec'); fit(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (ov.classList.contains('show')) closeOv();
+  else if (document.body.classList.contains('rec')){ document.body.classList.remove('rec'); fit(); }
+  else if (S.drawer){ S.drawer = null; render(); }
+});
+function fit(){
+  const wrap = document.getElementById('wrap'), sc = document.getElementById('scaler'), st = sc.style;
+  if (window.matchMedia('(max-width:760px)').matches){ st.transform = st.width = st.height = st.marginLeft = st.marginTop = ''; return; }
+  const cs = getComputedStyle(wrap);
+  const aw = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const ah = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  let W, H, s;
+  if (document.body.classList.contains('rec')){ W = 1280; H = 720; s = Math.min(aw / W, ah / H); }
+  else { W = 1000; s = Math.max(.5, Math.min(1.35, aw / W)); H = ah / s; }
+  st.width = W+'px'; st.height = H+'px'; st.transform = 'scale('+s+')';
+  st.marginLeft = Math.max(0, (aw - W*s) / 2)+'px';
+  st.marginTop = document.body.classList.contains('rec') ? Math.max(0, (ah - H*s) / 2)+'px' : '0px';
+}
+window.addEventListener('resize', fit);
+
+/* ---------- start ---------- */
+(function init(){
+  let sv = null; try { sv = JSON.parse(localStorage.getItem('imva2')); } catch(e){}
+  S = fresh(sv && CASES[sv.sc] ? sv.sc : 'L');
+  applyNamesToOverlay(); render(false); fit();
+})();
+</script>
+</body>
+</html>
